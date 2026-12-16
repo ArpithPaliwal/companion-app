@@ -47,6 +47,7 @@ details summary{cursor:pointer;color:#7fb0ff}
   <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
   <div class="card"><details><summary>Settings</summary>
    Wake word <input id="wake">
+   Gemini API key (free, from aistudio.google.com/apikey: powers AI answers)<input id="gem" type="password">
    Sync key (your Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
    Night prompt time <input id="ntime" type="time">
    AI helper URL (optional, used only when no built in command matches)<input id="ai">
@@ -112,9 +113,9 @@ function render(){
  $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span>${v[today()]?'✅':'⬜'} ${k}</span><span>${streak(v)} day streak</span></div>`).join('')||'None yet. Say "track meditation".';
  $('tasks').innerHTML=S.tasks.map(t=>`<div class="row"><span>${t.done?'✅':'⬜'} ${t.t}</span></div>`).join('')||'No tasks.';
  $('widgets').innerHTML=S.widgets.map(w=>`<div class="card" style="min-width:130px;max-width:220px;text-align:left"><h2>${w.title}</h2>`+(w.type==='counter'?`<div style="font-size:38px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(i=>`<div class="row">${i}</div>`).join('')||'<i>empty</i>'):`<div style="font-size:14px">${w.text||'<i>empty</i>'}</div>`)+'</div>').join('');
- $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
+ $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gem').value=S.gemini||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
 }
-$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gemini=$('gem').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
 window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true)}}})};
@@ -136,6 +137,8 @@ async function quote(){try{const r=await (await fetch('https://dummyjson.com/quo
 const plain=x=>x.replace(/[#*_`>\[\]]/g,'').replace(/\s+/g,' ').trim();
 async function askAI(q){thinking=true;awakeUntil=Date.now()+60000;$('status').textContent='Thinking...';$('info').textContent='You: '+q+'\n\nThinking...';
  try{
+  if(S.gemini){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(S.gemini),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:'You are the voice of a wall-mounted tablet assistant for Arpit. Answer in at most three short spoken sentences, plain text, no markdown or lists.'}]},contents:[{role:'user',parts:[{text:q}]}]})});
+   const j=await r.json();const a=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(' '))||(j.error&&j.error.message)||'No answer.';$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return say(plain(a).slice(0,500))}
   if(S.ai&&!S.key){const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return say(plain(a))}
   const {id}=await tool('companion_ask',{prompt:q});
   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const a=await tool('companion_answer',{id});
@@ -207,7 +210,7 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
- if(S.key||S.ai)return askAI(c);
+ if(S.gemini||S.key||S.ai)return askAI(c);
  say('I need the sync key to think for open questions. Paste it in settings once.');
 }
 

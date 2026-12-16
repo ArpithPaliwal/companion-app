@@ -61,3 +61,7 @@ The tablet talks to Arpit's Learning Galaxy backend (Netlify site learning-galax
 
 ## AI brain (no API key)
 Open questions that match no built-in command go to `askAI()`: tablet -> `companion_ask` (Galaxy MCP/REST) -> row in Supabase `lg_docs` collection `hermes` -> the Hermes bridge on Arpit's PC (`learning-galaxy/scripts/hermes-bridge.mjs`, started at logon via `%LOCALAPPDATA%\learning-galaxy\hermes-bridge.vbs`) -> local Hermes API (127.0.0.1:8642) -> his Claude subscription model -> reply written back -> tablet polls `companion_answer` and speaks/shows it. Needs the PC on and the bridge running; if offline the tablet says so after ~10s. Prompt wrapper (3 short spoken sentences, no markdown) is in `companion_ask` in galaxy-tools.mjs. The bridge model comes from `HERMES_MODEL` / `HERMES_PROVIDER` in `%LOCALAPPDATA%\learning-galaxy\mirror.env` (set to claude-sonnet-5-5 / claude-subscription-directsdk-experimental after the old free model was retired). Restart the bridge after editing that file.
+
+
+## Gemini (preferred brain when set)
+Settings > Gemini API key (free from aistudio.google.com/apikey, stored only in the tablet's localStorage `S.gemini`). `askAI()` calls Gemini `gemini-flash-latest` directly from the browser (no PC needed). Order: Gemini key, else Hermes bridge via sync key, else custom AI helper URL.
