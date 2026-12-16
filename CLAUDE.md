@@ -25,6 +25,7 @@ On this Windows host: terminal is git-bash; create project dirs under C:/Users/a
 
 ## Voice engine (in `index.html`)
 - Web Speech API `SpeechRecognition`, continuous, `lang en-IN`. Restarted every 3s by an interval (it stops by itself). Aborted while `speechSynthesis` speaks so it does not hear itself.
+- STRICT GATE: speech without the wake word is dropped in `rec.onresult` before display or `handle()`. Only exception: a yes/no reply in the 90s after the nightly prompt. Caveat: Chrome's recognizer still streams audio to Google's service while the mic is open; a truly on-device gate needs a wake-word library (Porcupine / openWakeWord WASM).
 - Wake word (default `jarvis`, stored in `S.wake`): substring match in each final transcript. Text after it is the command. If the wake word is alone, the next utterance within 8s is the command (`awakeUntil`). Without the wake word nothing is processed.
 - `awaitYes`: for 90s after the nightly prompt, yes/no replies work without the wake word.
 - One "Tap to wake" overlay unlocks mic, audio, TTS, fullscreen and `navigator.wakeLock` (screen stays on).

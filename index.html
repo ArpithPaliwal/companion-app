@@ -198,11 +198,12 @@ async function handle(c){
 function listen(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR)return $('status').textContent='Speech recognition not supported here. Use Chrome.';
  rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-IN';
- rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim().toLowerCase();$('heard').textContent='Heard: '+t;
-  if(Date.now()<awaitYes){handle(t);return}
+ rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim().toLowerCase();
+  // strict gate: anything without the wake word is dropped here (not shown, stored or processed)
+  if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(t)){$('heard').textContent='Heard: '+t;handle(t);return}
   const i=t.indexOf(S.wake);
-  if(i>=0){const rest=t.slice(i+S.wake.length).trim();if(rest)handle(rest);else{awakeUntil=Date.now()+8000;$('status').textContent='Listening...'}}
-  else if(Date.now()<awakeUntil){awakeUntil=0;handle(t)}};
+  if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;if(rest)handle(rest);else{awakeUntil=Date.now()+8000;$('status').textContent='Listening...'}}
+  else if(Date.now()<awakeUntil){awakeUntil=0;$('heard').textContent='Heard: '+t;handle(t)}};
  rec.onerror=()=>{};
  try{rec.start()}catch(e){}
 }
