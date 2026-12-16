@@ -33,7 +33,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 <canvas id="bg"></canvas>
 <div id="start"><div>Companion</div><button id="go">Tap to wake</button><div style="font-size:14px;color:#8fb0ee">One tap allows mic, sound and keeps the screen awake</div></div>
 <div id="wrap">
- <div id="top" class="card"><span id="clock">--:--</span><span id="date"></span></div>
+ <div id="top" class="card"><span id="clock">--:--</span><span id="sync" style="color:#7fa3e6;font-size:13px"></span><span id="date"></span></div>
  <div id="lcol">
   <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
   <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
@@ -47,7 +47,9 @@ details summary{cursor:pointer;color:#7fb0ff}
   <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
   <div class="card"><details><summary>Settings</summary>
    Wake word <input id="wake">
+   Sync key (your Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
    Night prompt time <input id="ntime" type="time">
+   AI helper URL (optional, used only when no built in command matches)<input id="ai">
    Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
    <button id="save">Save</button>
    <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Namaste, Guru, Hey Buddy, Computer</div>
@@ -57,7 +59,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $=id=>document.getElementById(id);
-let yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
+let dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
 const S=Object.assign({wake:'jarvis',ntime:'22:00',links:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
@@ -73,12 +75,32 @@ function draw(t){cx.clearRect(0,0,W,H);
  requestAnimationFrame(draw)}
 requestAnimationFrame(draw);
 
-const save=()=>localStorage.setItem('comp',JSON.stringify(S));
+const save=()=>{localStorage.setItem('comp',JSON.stringify(S));dirty=true};
 const today=()=>new Date().toLocaleDateString('en-CA');
 
 
 function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}catch(e){}
  const u=new SpeechSynthesisUtterance(t); u.onend=u.onerror=()=>{speaking=false}; speechSynthesis.cancel(); speechSynthesis.speak(u);}
+
+// ---- cloud sync + MCP bridge (Learning Galaxy API) ----
+const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
+async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
+let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,wake:S.wake,ntime:S.ntime,vol:S.vol}}
+async function syncNow(){if(!S.key||syncing)return;syncing=true;
+ try{
+  if(dirty){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
+  else{const r=await tool('companion_get',{});
+   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[]]);
+    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};if(r.links&&r.links.length)S.links=r.links;if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
+  const box=await tool('companion_inbox',{});
+  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
+   await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
+  $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ }catch(e){$('sync').textContent='Sync offline'}
+ syncing=false}
+setInterval(syncNow,8000);
+
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  $('date').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
  if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');}
@@ -89,9 +111,9 @@ function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);
 function render(){
  $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span>${v[today()]?'✅':'⬜'} ${k}</span><span>${streak(v)} day streak</span></div>`).join('')||'None yet. Say "track meditation".';
  $('tasks').innerHTML=S.tasks.map(t=>`<div class="row"><span>${t.done?'✅':'⬜'} ${t.t}</span></div>`).join('')||'No tasks.';
- $('wake').value=S.wake;$('ntime').value=S.ntime;$('links').value=S.links.join('\n');
+ $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
 }
-$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
 window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true)}}})};
@@ -121,6 +143,13 @@ async function handle(c){
  if(m=c.match(/task done (.+)|finished task (.+)/)){const q=m[1]||m[2];const t=S.tasks.find(t=>t.t.includes(q));if(t){t.done=true;save();render();return say('Marked done: '+t.t)}}
  if(/clear (done )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
  if(/what.?s on|my tasks|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
+
+ if(/what.?s the time|what time|time now|samay/.test(c))return say('It is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
+ if(/what.?s the date|today.?s date|what day|which day/.test(c))return say('Today is '+new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}));
+ if(/battery|charge level/.test(c)){try{const b=await navigator.getBattery();return say('Battery is at '+Math.round(b.level*100)+' percent, '+(b.charging?'charging':'not charging'))}catch(e){return say('I cannot read the battery here')}}
+ if(/read (my )?(list|tasks)|my to ?do/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'Your list: '+o.join(', '):'Your list is empty')}
+ if(/remove task (.+)/.test(c)){const q=c.match(/remove task (.+)/)[1];S.tasks=S.tasks.filter(t=>!t.t.includes(q));save();render();return say('Removed')}
+ if(/^(thanks|thank you)/.test(c))return say('Anytime');
  if(/all night/.test(c)){allNight=true;playMantra();return say('Playing all night.')}
  if(/play.*(mantra|music)|start.*mantra/.test(c)){playMantra();return say('Playing')}
  if(/^(next|another)/.test(c)){playMantra(true);return}
@@ -132,7 +161,8 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
- say('Sorry, I did not get that: '+c);
+ if(S.ai){say('Thinking');try{const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:c})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent=a;return say(a)}catch(e){return say('The AI helper is not reachable')}}
+ say('I only know my built in commands right now. Set an AI helper in settings for open questions.');
 }
 
 function listen(){
