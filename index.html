@@ -60,7 +60,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 <script>
 const $=id=>document.getElementById(id);
 let dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -103,7 +103,7 @@ setInterval(syncNow,8000);
 
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  $('date').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
- if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');}
+ if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');const iv=setInterval(()=>{if(!speaking){clearInterval(iv);if(engine==='device')setTimeout(captureOnce,400)}},500)}
 }
 setInterval(tick,1000);
 
@@ -144,6 +144,8 @@ async function handle(c){
  if(m=c.match(/task done (.+)|finished task (.+)/)){const q=m[1]||m[2];const t=S.tasks.find(t=>t.t.includes(q));if(t){t.done=true;save();render();return say('Marked done: '+t.t)}}
  if(/clear (done )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
 
+ if(/use (the )?cloud listening/.test(c)){S.engine='cloud';save();say('Switching to cloud listening');return setTimeout(()=>location.reload(),2500)}
+ if(/use (the )?(on ?device|local|private) listening/.test(c)){S.engine='device';save();say('Switching to on device listening');return setTimeout(()=>location.reload(),2500)}
  // ---- widgets by voice ----
  const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const wid=n=>{n=n.trim();return S.widgets.find(w=>w.title===n)||S.widgets.find(w=>w.title.includes(n)||n.includes(w.title))};
  const mk=(type,title,extra)=>{if(wid(title))return say(title+' already exists');S.widgets.push(Object.assign({title,type},extra));save();render();say('Created '+type+' '+title)};
@@ -207,13 +209,45 @@ function listen(){
  rec.onerror=()=>{};
  try{rec.start()}catch(e){}
 }
-setInterval(()=>{if(!speaking&&rec)try{rec.start()}catch(e){}},3000);
+setInterval(()=>{if(engine==='cloud'&&!speaking&&rec)try{rec.start()}catch(e){}},3000);
+
+// ---- on-device wake word (Vosk, runs in the browser; nothing leaves the tablet until the wake word is heard) ----
+let engine='cloud',model=null,vrec=null,vctx=null,vstream=null,vproc=null,vsrc=null,vstate='idle',capRec=null,lastWake=0;
+const norm=x=>x.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
+function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+function wakeIn(t){const n=norm(t),w=norm(S.wake);if(!w||!n)return false;if(n.replace(/ /g,'').includes(w.replace(/ /g,'')))return true;
+ return !w.includes(' ')&&w.length>=5&&n.split(' ').some(x=>x.length>=4&&lev(x,w)<=1)}
+function stripWake(t){const i=t.toLowerCase().indexOf(S.wake.toLowerCase());return i>=0?(t.slice(i+S.wake.length).trim()||''):t}
+function mkRec(){try{vrec&&vrec.remove()}catch(e){}
+ vrec=new model.KaldiRecognizer(vctx.sampleRate);
+ const on=t=>{if(!t||vstate!=='idle'||speaking)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();captureOnce()}};
+ vrec.on('partialresult',m=>on(m.result.partial));vrec.on('result',m=>on(m.result.text))}
+function captureOnce(){if(vstate!=='idle')return;vstate='cmd';awakeUntil=Date.now()+9000;$('status').textContent='Listening...';
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let to;
+ const done=()=>{clearTimeout(to);awakeUntil=0;setTimeout(()=>{vstate='idle';mkRec();micCheck()},900)};
+ try{capRec=new SR();capRec.lang='en-IN';capRec.continuous=false;capRec.interimResults=false;
+  capRec.onresult=e=>{const t=e.results[0][0].transcript.trim();$('heard').textContent='Heard: '+t;handle(stripWake(t).toLowerCase()||t.toLowerCase())};
+  capRec.onerror=()=>{};capRec.onend=done;capRec.start();to=setTimeout(()=>{try{capRec.abort()}catch(e){}},9000)}catch(e){done()}}
+async function wireMic(){try{vproc&&vproc.disconnect();vsrc&&vsrc.disconnect()}catch(e){}
+ vstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
+ vsrc=vctx.createMediaStreamSource(vstream);vproc=vctx.createScriptProcessor(4096,1,1);
+ vproc.onaudioprocess=e=>{if(vstate==='idle'&&!speaking&&vrec){try{vrec.acceptWaveform(e.inputBuffer)}catch(_){}}};
+ vsrc.connect(vproc);vproc.connect(vctx.destination)}
+function micCheck(){const t=vstream&&vstream.getAudioTracks()[0];if(!t||t.readyState!=='live'||vctx.state!=='running'){vctx.resume&&vctx.resume();wireMic().catch(()=>{})}}
+setInterval(()=>{if(engine==='device'&&vstate==='idle')micCheck()},5000);
+async function startDevice(){
+ await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vosk/vosk.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+ $('status').textContent='Loading on-device wake word (first time takes a minute)...';
+ model=await Vosk.createModel('vosk/model.tar.gz');
+ vctx=new AudioContext();await wireMic();mkRec();engine='device'}
 
 $('go').onclick=async()=>{$('start').style.display='none';
  try{await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){}
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});
  try{document.documentElement.requestFullscreen()}catch(e){}
- listen();render();tick();say('Ready. Say '+S.wake+' to talk to me.')};
+ render();tick();
+ if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
+ else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
 render();
 </script></body></html>
