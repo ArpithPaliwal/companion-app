@@ -69,3 +69,6 @@ Settings > Gemini API key (free from aistudio.google.com/apikey, stored only in 
 
 ## Alarms and reminders
 `S.alarms [{t:'HH:MM',label,once}]`, `S.reminders [{ts,label}]`, checked each second (`alarmCheck`). Ringing shows a full-screen overlay with Stop/Snooze buttons, beeps and speaks the label; by voice: wake word + stop / snooze. Commands: set alarm for 6 30 am, wake me at 6, remind me in 10 minutes to X, remind me at 5 pm to X, cancel alarms, what alarms. Synced to the cloud state.
+
+## Installable app (PWA)
+`manifest.webmanifest` (fullscreen, landscape), `sw.js` (network first, caches vosk files and icons for offline start), icons 192/512. On the tablet: open the site in Chrome, menu > Install app (Add to Home screen), then launch from the home screen: no browser bars. It is still a web app: it cannot control other Android apps. Whole-tablet control needs a native wrapper (Capacitor/TWA APK) plus an Android AccessibilityService or Tasker/AutoInput bridge, not built yet.

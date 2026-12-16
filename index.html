@@ -2,6 +2,9 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#05060a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Companion</title>
 <style>
 *{box-sizing:border-box}
@@ -290,4 +293,5 @@ $('go').onclick=async()=>{$('start').style.display='none';
  if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
  else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
 render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
