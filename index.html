@@ -21,7 +21,7 @@ h2{margin:0 0 6px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;co
 #rcol{grid-column:3;grid-row:2;display:flex;flex-direction:column;gap:14px;min-height:0}
 #bottom{grid-column:1/4;grid-row:3;display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
 #player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:12px;overflow:hidden;background:#000}
-#info{white-space:pre-wrap;font-size:14px;line-height:1.4;max-height:14vh;overflow:auto}
+#info{white-space:pre-wrap;font-size:15px;line-height:1.45;max-height:26vh;overflow:auto;color:#cfe2ff}
 .row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(120,170,255,.15);font-size:15px}
 button,input,textarea{background:rgba(30,60,150,.5);color:#dfe9ff;border:1px solid rgba(120,170,255,.4);border-radius:10px;padding:8px 12px;font-size:15px}
 input{width:100%;margin:4px 0}
@@ -41,7 +41,7 @@ details summary{cursor:pointer;color:#7fb0ff}
  <div id="center"><div id="status">Idle</div><div id="heard"></div><div id="widgets" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px"></div></div>
  <div id="rcol">
   <div class="card"><h2>Mantra</h2><div id="player"></div><div id="nowp" style="margin-top:6px;color:#7fa3e6;font-size:13px"></div></div>
-  <div class="card" style="flex:1"><h2>Discover</h2><div id="info">Say "tell me about" something, or "quote".</div></div>
+  <div class="card" style="flex:1"><h2>AI</h2><div id="info">Ask me anything: say my wake word, then your question.</div></div>
  </div>
  <div id="bottom">
   <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
@@ -59,7 +59,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $=id=>document.getElementById(id);
-let dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
+let thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
 const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
@@ -69,7 +69,7 @@ function draw(t){cx.clearRect(0,0,W,H);
  for(const p of pts){p.x=(p.x+p.vx+W)%W;p.y=(p.y+p.vy+H)%H}
  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<140){cx.strokeStyle='rgba(90,160,255,'+(.25*(1-d/140))+')';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}
  for(const p of pts){cx.fillStyle='rgba(140,200,255,.7)';cx.beginPath();cx.arc(p.x,p.y,1.6,0,7);cx.fill()}
- const act=speaking?1.6:(Date.now()<awakeUntil||Date.now()<awaitYes?1.3:1),r=(70+Math.sin(t/600)*8)*act,x=W/2,y=H*0.45;
+ const act=thinking?1.9+Math.sin(t/200)*.2:speaking?1.6:(Date.now()<awakeUntil||Date.now()<awaitYes?1.3:1),r=(70+Math.sin(t/600)*8)*act,x=W/2,y=H*0.45;
  for(let k=4;k>0;k--){const g=cx.createRadialGradient(x,y,0,x,y,r*k*1.3);g.addColorStop(0,'rgba(80,190,255,'+(.5/k)+')');g.addColorStop(1,'rgba(20,60,200,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r*k*1.3,0,7);cx.fill()}
  cx.strokeStyle='rgba(160,230,255,.8)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r*.6,0,7);cx.stroke();
  requestAnimationFrame(draw)}
@@ -130,6 +130,20 @@ async function wiki(q){try{const s=await (await fetch('https://en.wikipedia.org/
  const title=s.query.search[0].title;const r=await (await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title))).json();
  $('info').textContent=r.title+'\n\n'+r.extract;return r.extract.split('. ').slice(0,2).join('. ')+'.'}catch(e){return 'I could not fetch that.'}}
 async function quote(){try{const r=await (await fetch('https://dummyjson.com/quotes/random')).json();$('info').textContent='“'+r.quote+'”\n— '+r.author;return r.quote+' By '+r.author}catch(e){return 'Could not fetch a quote.'}}
+
+// ---- AI brain: questions go through Galaxy -> Hermes bridge on the PC (uses your Claude subscription, no API key) ----
+
+const plain=x=>x.replace(/[#*_`>\[\]]/g,'').replace(/\s+/g,' ').trim();
+async function askAI(q){thinking=true;awakeUntil=Date.now()+60000;$('status').textContent='Thinking...';$('info').textContent='You: '+q+'\n\nThinking...';
+ try{
+  if(S.ai&&!S.key){const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return say(plain(a))}
+  const {id}=await tool('companion_ask',{prompt:q});
+  for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const a=await tool('companion_answer',{id});
+   if(a.status==='done'){const txt=a.reply||'I have no answer.';$('info').textContent='You: '+q+'\n\n'+txt;thinking=false;awakeUntil=0;return say(plain(txt).slice(0,500))}
+   if(a.status==='error'){break}
+   if(a.waiting&&i>3){thinking=false;awakeUntil=0;return say('My brain on the PC is offline right now.')}}
+  thinking=false;awakeUntil=0;say('That took too long. Try again in a moment.')
+ }catch(e){thinking=false;awakeUntil=0;say('I could not reach my brain.')}}
 
 async function handle(c){
  c=c.toLowerCase().replace(/[.,!?]/g,'').trim(); let m;
@@ -193,8 +207,8 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
- if(S.ai){say('Thinking');try{const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:c})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent=a;return say(a)}catch(e){return say('The AI helper is not reachable')}}
- say('I only know my built in commands right now. Set an AI helper in settings for open questions.');
+ if(S.key||S.ai)return askAI(c);
+ say('I need the sync key to think for open questions. Paste it in settings once.');
 }
 
 function listen(){
