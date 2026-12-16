@@ -31,6 +31,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 @media(max-width:800px){#wrap{grid-template-columns:1fr;overflow:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}body{overflow:auto}}
 </style></head><body>
 <canvas id="bg"></canvas>
+<div id="ring" style="display:none;position:fixed;inset:0;z-index:8;background:radial-gradient(circle,#1a3fa8e6,#02040df2);flex-direction:column;align-items:center;justify-content:center;gap:18px"><div id="ringtxt" style="font-size:34px;color:#9be7ff;text-shadow:0 0 20px #3aa0ff;text-align:center"></div><div style="display:flex;gap:16px"><button id="rstop" style="font-size:24px;padding:18px 38px;background:#2f6bff">Stop</button><button id="rsnz" style="font-size:24px;padding:18px 38px">Snooze 5 min</button></div></div>
 <div id="start"><div>Companion</div><button id="go">Tap to wake</button><div style="font-size:14px;color:#8fb0ee">One tap allows mic, sound and keeps the screen awake</div></div>
 <div id="wrap">
  <div id="top" class="card"><span id="clock">--:--</span><span id="sync" style="color:#7fa3e6;font-size:13px"></span><span id="date"></span></div>
@@ -44,7 +45,7 @@ details summary{cursor:pointer;color:#7fb0ff}
   <div class="card" style="flex:1"><h2>AI</h2><div id="info">Ask me anything: say my wake word, then your question.</div></div>
  </div>
  <div id="bottom">
-  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
+  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"set alarm for 6 30 am" · "remind me in 10 minutes to stretch" · "snooze" · "create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
   <div class="card"><details><summary>Settings</summary>
    Wake word <input id="wake">
    Gemini API key (free, from aistudio.google.com/apikey: powers AI answers)<input id="gem" type="password">
@@ -60,8 +61,8 @@ details summary{cursor:pointer;color:#7fb0ff}
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $=id=>document.getElementById(id);
-let thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+let ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
+const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -87,13 +88,13 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,wake:S.wake,ntime:S.ntime,vol:S.vol}}
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,wake:S.wake,ntime:S.ntime,vol:S.vol}}
 async function syncNow(){if(!S.key||syncing)return;syncing=true;
  try{
   if(dirty){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   else{const r=await tool('companion_get',{});
-   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[]]);
-    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
+   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets,S.alarms,S.reminders]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[],r.alarms||[],r.reminders||[]]);
+    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];S.alarms=r.alarms||[];S.reminders=r.reminders||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
   const box=await tool('companion_inbox',{});
   if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
@@ -101,6 +102,21 @@ async function syncNow(){if(!S.key||syncing)return;syncing=true;
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
 setInterval(syncNow,8000);
+
+// ---- alarms + reminders ----
+function beep(){try{const a=beep.c||(beep.c=new AudioContext());const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
+function ring(label){if(ringing)return;ringing=label;$('ringtxt').textContent=label;$('ring').style.display='flex';let n=0;
+ ringIv=setInterval(()=>{beep();setTimeout(beep,450);if(++n%8===0)say(label)},1400);say(label)}
+function stopRing(){clearInterval(ringIv);ringing=null;$('ring').style.display='none';speechSynthesis.cancel()}
+function snooze(min){const l=ringing||'Reminder';stopRing();S.reminders.push({ts:Date.now()+min*60000,label:l});save();say('Snoozed for '+min+' minutes')}
+$('rstop').onclick=()=>stopRing();$('rsnz').onclick=()=>snooze(5);
+function alarmCheck(){const d=new Date(),hm=d.toTimeString().slice(0,5),key=today()+hm;
+ for(const a of S.alarms)if(a.t===hm&&a.fired!==key){a.fired=key;if(a.once)a.dead=true;ring(a.label||'Alarm');save()}
+ S.alarms=S.alarms.filter(a=>!a.dead);
+ for(const r of S.reminders)if(r.ts<=Date.now()&&!r.dead){r.dead=true;ring(r.label||'Reminder');}
+ if(S.reminders.some(r=>r.dead)){S.reminders=S.reminders.filter(r=>!r.dead);save()}}
+setInterval(alarmCheck,1000);
+function to24(h,mi,ap){h=+h;ap=(ap||'').replace(' ','');if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;return String(h).padStart(2,'0')+':'+String(mi||'00').padStart(2,'0')}
 
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  $('date').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
@@ -163,6 +179,13 @@ async function handle(c){
 
  if(/use (the )?cloud listening/.test(c)){S.engine='cloud';save();say('Switching to cloud listening');return setTimeout(()=>location.reload(),2500)}
  if(/use (the )?(on ?device|local|private) listening/.test(c)){S.engine='device';save();say('Switching to on device listening');return setTimeout(()=>location.reload(),2500)}
+
+ if(ringing){if(/stop|dismiss|ok|enough|quiet/.test(c)){stopRing();return say('Alarm stopped')}if(m=c.match(/snooze(?: (?:for )?(\d+))?/)){return snooze(+(m[1]||5))}}
+ if(m=c.match(/(?:set|add|make|create) (?:an? )?alarm (?:for|at) (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?(?: (?:called|named|for|to) (.+))?/)||c.match(/wake me (?:up )?at (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?()/)){const t=to24(m[1],m[2],m[3]);S.alarms.push({t,label:m[4]||'Alarm',once:true});save();return say('Alarm set for '+t)}
+ if(m=c.match(/remind me in (\d+) ?(second|minute|min|hour)s? (?:to |about )?(.+)/)){const mult=m[2][0]==='h'?3600000:m[2][0]==='s'?1000:60000;S.reminders.push({ts:Date.now()+m[1]*mult,label:m[3]});save();return say('Okay, I will remind you in '+m[1]+' '+m[2]+'s')}
+ if(m=c.match(/remind me at (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)? (?:to |about )?(.+)/)){const t=to24(m[1],m[2],m[3]);S.alarms.push({t,label:m[4],once:true});save();return say('Okay, I will remind you at '+t)}
+ if(/(?:cancel|clear|delete) (?:all )?(?:my )?(?:alarms|reminders)/.test(c)){S.alarms=[];S.reminders=[];save();return say('All alarms and reminders cleared')}
+ if(/(?:what|which|list) (?:are )?(?:my )?alarms/.test(c))return say(S.alarms.length?'Alarms at '+S.alarms.map(a=>a.t+(a.label!=='Alarm'?' for '+a.label:'')).join(', '):'No alarms set');
  // ---- widgets by voice ----
  const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const wid=n=>{n=n.trim();return S.widgets.find(w=>w.title===n)||S.widgets.find(w=>w.title.includes(n)||n.includes(w.title))};
  const mk=(type,title,extra)=>{if(wid(title))return say(title+' already exists');S.widgets.push(Object.assign({title,type},extra));save();render();say('Created '+type+' '+title)};

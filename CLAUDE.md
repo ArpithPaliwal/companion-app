@@ -65,3 +65,7 @@ Open questions that match no built-in command go to `askAI()`: tablet -> `compan
 
 ## Gemini (preferred brain when set)
 Settings > Gemini API key (free from aistudio.google.com/apikey, stored only in the tablet's localStorage `S.gemini`). `askAI()` calls Gemini `gemini-flash-latest` directly from the browser (no PC needed). Order: Gemini key, else Hermes bridge via sync key, else custom AI helper URL.
+
+
+## Alarms and reminders
+`S.alarms [{t:'HH:MM',label,once}]`, `S.reminders [{ts,label}]`, checked each second (`alarmCheck`). Ringing shows a full-screen overlay with Stop/Snooze buttons, beeps and speaks the label; by voice: wake word + stop / snooze. Commands: set alarm for 6 30 am, wake me at 6, remind me in 10 minutes to X, remind me at 5 pm to X, cancel alarms, what alarms. Synced to the cloud state.
