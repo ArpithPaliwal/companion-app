@@ -50,3 +50,11 @@ The tablet talks to Arpit's Learning Galaxy backend (Netlify site learning-galax
 - A spoken YouTube URL cannot be dictated: hence the clipboard route. Idea: name-based search through a search API key.
 - Ideas for Claude to add: weather widget, prayer/mantra schedule per weekday, habit reminders by voice, Google Calendar read-out, AI helper function on Netlify that answers open questions, installable PWA manifest + service worker, offline TTS voices, per-widget colors, voice "move widget".
 - Test in a real browser (headless Chrome via the browser tool): call `handle('create counter water')` in the console, check `S.widgets` and `localStorage.comp`.
+
+## On-device wake word (current default, `S.engine==='device'`)
+- Vosk (WASM, `vosk/vosk.js` + `vosk/model.tar.gz`, small English model, ~41 MB, self-hosted) runs in the browser. The mic feeds only Vosk; recognized text is used ONLY to look for the wake word (`wakeIn`: substring or edit distance 1 for single words of 5+ letters) and is never shown or stored. Nothing leaves the tablet until the wake word is heard.
+- On wake: `captureOnce()` starts ONE single-shot Chrome `SpeechRecognition` (cloud) for the command (9s max), `handle()` runs it, then Vosk resumes with a fresh recognizer (`mkRec`). Night prompt answers use the same capture.
+- Fallback: if Vosk fails to load the app falls back to the cloud strict gate (`listen()`); voice "use cloud listening" / "use on device listening" switches and reloads.
+- Tested with synthesized speech: works for jarvis, hey jarvis, friday, hey buddy, guru, assistant, hey hermes. Not in the model vocabulary: computer, namaste (heard as "no masti"). Pick wake words from the working list or test new ones.
+- Risk to verify on the tablet: Android Chrome may mute the Web Audio mic while `SpeechRecognition` is active; `micCheck()` re-acquires the stream every 5s when it is dead.
+- Never commit `_*.wav` test files (see .gitignore). First load downloads the model (cached after).
