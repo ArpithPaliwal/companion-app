@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<title>Companion</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;color:#dfe9ff;font-family:system-ui,sans-serif;overflow:hidden;background:radial-gradient(1200px 800px at 50% 45%,#0a2a7a 0%,#06143a 45%,#02040d 100%)}
+canvas#bg{position:fixed;inset:0;z-index:0}
+#wrap{position:relative;z-index:1;height:100vh;display:grid;grid-template-columns:1fr 1.1fr 1fr;grid-template-rows:auto 1fr auto;gap:14px;padding:14px}
+.card{background:rgba(20,50,130,.28);border:1px solid rgba(120,170,255,.28);backdrop-filter:blur(14px);border-radius:18px;padding:12px 14px;box-shadow:0 0 24px rgba(60,120,255,.18) inset,0 0 18px rgba(40,100,255,.12);overflow:auto}
+h2{margin:0 0 6px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#7fb0ff}
+#top{grid-column:1/4;display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
+#clock{font-size:20px;font-weight:500;color:#aecbff}
+#date{color:#7fa3e6;font-size:14px}
+#center{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
+#status{font-size:22px;color:#9be7ff;text-shadow:0 0 14px #3aa0ff;min-height:30px}
+#heard{color:#7fa3e6;min-height:22px;font-size:14px}
+#lcol{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:14px;min-height:0}
+#rcol{grid-column:3;grid-row:2;display:flex;flex-direction:column;gap:14px;min-height:0}
+#bottom{grid-column:1/4;grid-row:3;display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+#player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:12px;overflow:hidden;background:#000}
+#info{white-space:pre-wrap;font-size:14px;line-height:1.4;max-height:14vh;overflow:auto}
+.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(120,170,255,.15);font-size:15px}
+button,input,textarea{background:rgba(30,60,150,.5);color:#dfe9ff;border:1px solid rgba(120,170,255,.4);border-radius:10px;padding:8px 12px;font-size:15px}
+input{width:100%;margin:4px 0}
+details summary{cursor:pointer;color:#7fb0ff}
+#start{position:fixed;inset:0;background:radial-gradient(circle,#0a2a7a,#02040d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;font-size:26px}
+#start button{font-size:22px;padding:16px 40px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
+@media(max-width:800px){#wrap{grid-template-columns:1fr;overflow:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}body{overflow:auto}}
+</style></head><body>
+<canvas id="bg"></canvas>
+<div id="start"><div>Companion</div><button id="go">Tap to wake</button><div style="font-size:14px;color:#8fb0ee">One tap allows mic, sound and keeps the screen awake</div></div>
+<div id="wrap">
+ <div id="top" class="card"><span id="clock">--:--</span><span id="date"></span></div>
+ <div id="lcol">
+  <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
+  <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
+ </div>
+ <div id="center"><div id="status">Idle</div><div id="heard"></div></div>
+ <div id="rcol">
+  <div class="card"><h2>Mantra</h2><div id="player"></div><div id="nowp" style="margin-top:6px;color:#7fa3e6;font-size:13px"></div></div>
+  <div class="card" style="flex:1"><h2>Discover</h2><div id="info">Say "tell me about" something, or "quote".</div></div>
+ </div>
+ <div id="bottom">
+  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
+  <div class="card"><details><summary>Settings</summary>
+   Wake word <input id="wake">
+   Night prompt time <input id="ntime" type="time">
+   Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
+   <button id="save">Save</button>
+   <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Namaste, Guru, Hey Buddy, Computer</div>
+  </details></div>
+ </div>
+</div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $=id=>document.getElementById(id);
+let yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
+const S=Object.assign({wake:'jarvis',ntime:'22:00',links:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+
+const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
+function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
+addEventListener('resize',rs);rs();
+function draw(t){cx.clearRect(0,0,W,H);
+ for(const p of pts){p.x=(p.x+p.vx+W)%W;p.y=(p.y+p.vy+H)%H}
+ for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<140){cx.strokeStyle='rgba(90,160,255,'+(.25*(1-d/140))+')';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}
+ for(const p of pts){cx.fillStyle='rgba(140,200,255,.7)';cx.beginPath();cx.arc(p.x,p.y,1.6,0,7);cx.fill()}
+ const act=speaking?1.6:(Date.now()<awakeUntil||Date.now()<awaitYes?1.3:1),r=(70+Math.sin(t/600)*8)*act,x=W/2,y=H*0.45;
+ for(let k=4;k>0;k--){const g=cx.createRadialGradient(x,y,0,x,y,r*k*1.3);g.addColorStop(0,'rgba(80,190,255,'+(.5/k)+')');g.addColorStop(1,'rgba(20,60,200,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r*k*1.3,0,7);cx.fill()}
+ cx.strokeStyle='rgba(160,230,255,.8)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r*.6,0,7);cx.stroke();
+ requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+
+const save=()=>localStorage.setItem('comp',JSON.stringify(S));
+const today=()=>new Date().toLocaleDateString('en-CA');
+
+
+function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}catch(e){}
+ const u=new SpeechSynthesisUtterance(t); u.onend=u.onerror=()=>{speaking=false}; speechSynthesis.cancel(); speechSynthesis.speak(u);}
+function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+ $('date').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
+ if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');}
+}
+setInterval(tick,1000);
+
+function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
+function render(){
+ $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span>${v[today()]?'✅':'⬜'} ${k}</span><span>${streak(v)} day streak</span></div>`).join('')||'None yet. Say "track meditation".';
+ $('tasks').innerHTML=S.tasks.map(t=>`<div class="row"><span>${t.done?'✅':'⬜'} ${t.t}</span></div>`).join('')||'No tasks.';
+ $('wake').value=S.wake;$('ntime').value=S.ntime;$('links').value=S.links.join('\n');
+}
+$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+
+function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
+window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true)}}})};
+function playMantra(next){ if(!S.links.length)return say('Add a mantra link in settings first.'); if(!ready)return say('Player is still loading.');
+ S.idx=next?(S.idx+1)%S.links.length:S.idx%S.links.length; save();
+ const p=parse(S.links[S.idx]); if(p.list)yt.loadPlaylist({list:p.list,listType:'playlist'}); else if(p.vid)yt.loadVideoById(p.vid); else return say('That link did not look like YouTube.');
+ yt.setVolume(S.vol); $('nowp').textContent='Playing mantra '+(S.idx+1)+' of '+S.links.length+(allNight?' (all night)':'');}
+function stopMantra(){allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
+function setVol(v){S.vol=Math.max(0,Math.min(100,v));save();ready&&yt.setVolume(S.vol);}
+function fadeStop(){let v=S.vol;const i=setInterval(()=>{v-=3;if(v<=0){clearInterval(i);stopMantra();ready&&yt.setVolume(S.vol);say('Mantra ended. Good night.')}else yt.setVolume(v)},500)}
+
+async function wiki(q){try{const s=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(q))).json();
+ const title=s.query.search[0].title;const r=await (await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title))).json();
+ $('info').textContent=r.title+'\n\n'+r.extract;return r.extract.split('. ').slice(0,2).join('. ')+'.'}catch(e){return 'I could not fetch that.'}}
+async function quote(){try{const r=await (await fetch('https://dummyjson.com/quotes/random')).json();$('info').textContent='“'+r.quote+'”\n— '+r.author;return r.quote+' By '+r.author}catch(e){return 'Could not fetch a quote.'}}
+
+async function handle(c){
+ c=c.toLowerCase().replace(/[.,!?]/g,'').trim(); let m;
+ if(/^(yes|yeah|yep|sure|ok|okay|haan|ha|start)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;playMantra();return say('Starting the mantra. Want it all night, or should I stop after a while?')}
+ if(/^(no|nope|nahi|not now)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;return say('Okay. Good night.')}
+ if(m=c.match(/set (?:the )?wake ?word to (.+)/)){S.wake=m[1];save();render();return say('Wake word is now '+m[1])}
+ if(m=c.match(/(?:stop tracking|remove tracker) (.+)/)){delete S.trackers[m[1]];save();render();return say('Removed '+m[1])}
+ if(m=c.match(/(?:track|start tracking) (.+)/)){S.trackers[m[1]]=S.trackers[m[1]]||{};save();render();return say('Now tracking '+m[1])}
+ if(m=c.match(/(?:i did|mark|done with|completed) (.+?)(?: done)?$/)){const k=Object.keys(S.trackers).find(k=>m[1].includes(k)||k.includes(m[1]));
+  if(k){S.trackers[k][today()]=true;save();render();return say(k+' done. '+streak(S.trackers[k])+' day streak.')}}
+ if(m=c.match(/add task (.+)/)){S.tasks.push({t:m[1],done:false});save();render();return say('Added task: '+m[1])}
+ if(m=c.match(/task done (.+)|finished task (.+)/)){const q=m[1]||m[2];const t=S.tasks.find(t=>t.t.includes(q));if(t){t.done=true;save();render();return say('Marked done: '+t.t)}}
+ if(/clear (done )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
+ if(/what.?s on|my tasks|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
+ if(/all night/.test(c)){allNight=true;playMantra();return say('Playing all night.')}
+ if(/play.*(mantra|music)|start.*mantra/.test(c)){playMantra();return say('Playing')}
+ if(/^(next|another)/.test(c)){playMantra(true);return}
+ if(/^(stop|pause|quiet)/.test(c)){stopMantra();return say('Stopped')}
+ if(m=c.match(/volume (?:to )?(\d+)/)){setVol(+m[1]);return say('Volume '+S.vol)}
+ if(/louder|volume up|increase/.test(c)){setVol(S.vol+15);return say('Volume '+S.vol)}
+ if(/softer|quieter|lower|volume down|decrease/.test(c)){setVol(S.vol-15);return say('Volume '+S.vol)}
+ if(m=c.match(/(?:sleep timer|stop (?:after|in)|timer) (?:for )?(\d+) ?(minute|hour|min)/)){const ms=+m[1]*(m[2][0]==='h'?3600000:60000);clearTimeout(sleepT);sleepT=setTimeout(fadeStop,ms);return say('Mantra will fade out in '+m[1]+' '+m[2]+'s')}
+ if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
+ if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
+ if(/quote|inspire/.test(c)){return say(await quote())}
+ say('Sorry, I did not get that: '+c);
+}
+
+function listen(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR)return $('status').textContent='Speech recognition not supported here. Use Chrome.';
+ rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-IN';
+ rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim().toLowerCase();$('heard').textContent='Heard: '+t;
+  if(Date.now()<awaitYes){handle(t);return}
+  const i=t.indexOf(S.wake);
+  if(i>=0){const rest=t.slice(i+S.wake.length).trim();if(rest)handle(rest);else{awakeUntil=Date.now()+8000;$('status').textContent='Listening...'}}
+  else if(Date.now()<awakeUntil){awakeUntil=0;handle(t)}};
+ rec.onerror=()=>{};
+ try{rec.start()}catch(e){}
+}
+setInterval(()=>{if(!speaking&&rec)try{rec.start()}catch(e){}},3000);
+
+$('go').onclick=async()=>{$('start').style.display='none';
+ try{await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){}
+ const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});
+ try{document.documentElement.requestFullscreen()}catch(e){}
+ listen();render();tick();say('Ready. Say '+S.wake+' to talk to me.')};
+render();
+</script></body></html>
