@@ -1,0 +1,51 @@
+# Companion: voice wall-tablet app (handoff for Claude / any coding agent)
+
+Owner: Arpit. Runs full screen in Chrome on a Samsung Galaxy Tab, wall-mounted, landscape, always charging. Controlled by voice. He judges the look on tablet and phone.
+
+## What it is
+One file, `index.html` (inline CSS and JS, no build step, no framework). State lives in `localStorage` key `comp` and is mirrored to the cloud. Edit the file, push, done.
+
+- Live (Netlify): https://arpit-companion.netlify.app
+- Also on GitHub Pages: https://arpithpaliwal.github.io/companion-app/
+- Repo: https://github.com/ArpithPaliwal/companion-app (account ArpithPaliwal)
+- Netlify project id: b3006060-330a-4e88-a20b-02f59f45177f (site name arpit-companion)
+
+## Deploy
+```
+git add -A && git commit -m "msg" && git push origin main        # GitHub Pages rebuilds in ~1 min
+npx netlify-cli deploy --prod --dir . --site b3006060-330a-4e88-a20b-02f59f45177f   # Netlify, instant
+```
+On this Windows host: terminal is git-bash; create project dirs under C:/Users/arpit (not inside OneDrive, mkdir fails there); use `gh repo create <name> --public` without `--source`. `git commit` and `push` should be run as separate commands and checked, a quiet chained commit once silently failed.
+
+## Design rules
+- Look: dark glowing blue "AI" style. Radial navy gradient, animated particle network + pulsing orb on a canvas (`#bg`), glass-blur cards (`.card`). NOT a clock app: time is a small chip in the top bar.
+- Layout: 3 columns (trackers+tasks | orb, status, custom widgets | mantra player + Discover), top bar, bottom help + settings. Collapses to one column under 800px.
+- Everything must be doable by voice. Settings are only a fallback.
+- Simple commands NEVER call an AI. AI is used only when no built-in command matches AND an AI helper URL is set in settings.
+
+## Voice engine (in `index.html`)
+- Web Speech API `SpeechRecognition`, continuous, `lang en-IN`. Restarted every 3s by an interval (it stops by itself). Aborted while `speechSynthesis` speaks so it does not hear itself.
+- Wake word (default `jarvis`, stored in `S.wake`): substring match in each final transcript. Text after it is the command. If the wake word is alone, the next utterance within 8s is the command (`awakeUntil`). Without the wake word nothing is processed.
+- `awaitYes`: for 90s after the nightly prompt, yes/no replies work without the wake word.
+- One "Tap to wake" overlay unlocks mic, audio, TTS, fullscreen and `navigator.wakeLock` (screen stays on).
+- `say(text)` = TTS + status line. `handle(text)` = the command router: a chain of regex checks, first match wins. Add a feature = add a regex branch in `handle()` before the final fallback. Order matters (specific before generic).
+
+## Built-in commands (all local, no AI)
+Wake word: `set wake word to X`. Time/info: what's the time, what's the date, battery. Trackers (day streaks): `track X`, `I did X`, `stop tracking X`. Tasks: `add task X`, `task done X`, `remove task X`, `read my list`, `clear tasks`. Mantra (YouTube inside the app via IFrame API): `play mantra`, `play <name>`, `next`, `stop`, `play all night`, `volume 40`, `louder`, `softer`, `sleep timer 30 minutes` (fades out), `cancel timer`, `add mantra <name>` (reads the YouTube link from the clipboard: user copies a link, then says it), `remove mantra X`, `which mantras`, `set night prompt to 9 30 pm`. Widgets: `create counter X`, `create note X`, `create list X`, `add one to X`, `add 5 to X`, `reset X`, `write <text> in X`, `add <item> to X`, `remove <item> from X`, `read X`, `clear X`, `rename widget X to Y`, `remove widget X`, `which widgets`. Lookup (internet): `tell me about X` (Wikipedia search + REST summary), `quote` (dummyjson). Every night at `S.ntime` (default 22:00) it asks "Shall I start the background mantra?".
+
+## State shape (`S`)
+`{wake, ntime, key, ai, links:[youtubeUrl], names:{url:name}, widgets:[{title,type:'counter'|'note'|'list',value|text|items}], trackers:{name:{'YYYY-MM-DD':true}}, tasks:[{t,done}], vol, idx}`. `save()` writes localStorage and sets `dirty` so the next sync pushes it.
+
+## Cloud sync + MCP (how other agents reach it)
+The tablet talks to Arpit's Learning Galaxy backend (Netlify site learning-galaxy-arpit, repo C:\Users\arpit\learning-galaxy, deployed from `main`). Companion tools live in `scripts/galaxy-tools.mjs` (group `companion`) and store one document in Supabase table `lg_docs` (collection `companion`, id `state`; queued commands in collection `companion_inbox`).
+- Tools: `companion_get`, `companion_save` (tablet), `companion_task_add`, `companion_task_done`, `companion_tracker_mark`, `companion_command` (text is run on the tablet like a spoken command, or `say <text>` to speak), `companion_inbox` / `companion_inbox_ack` (tablet).
+- MCP endpoint: https://learning-galaxy-arpit.netlify.app/api/mcp (Bearer or `?key=`). REST twin: `POST /api/v1/tools/<name>` with `Authorization: Bearer <GALAXY_API_KEY>`.
+- The key is in `%LOCALAPPDATA%\learning-galaxy\galaxy.env` (GALAXY_API_KEY). Never commit it; this repo is public. On the tablet it is pasted once into Settings > Sync key (stored in localStorage `S.key`).
+- Sync loop (`syncNow`, every 8s): if local changed push `companion_save`, otherwise pull `companion_get` and adopt remote; then run and ack inbox commands via `handle()`. Last writer wins.
+- To add a new MCP tool: add a `{name, group:'companion', doc, args, run}` entry to `defs` in galaxy-tools.mjs, run `npm test` in learning-galaxy, push to main (auto-deploys).
+
+## Known limits / ideas
+- Browser speech recognition cannot run with the screen off or the tab in background; hence wake lock + charger.
+- A spoken YouTube URL cannot be dictated: hence the clipboard route. Idea: name-based search through a search API key.
+- Ideas for Claude to add: weather widget, prayer/mantra schedule per weekday, habit reminders by voice, Google Calendar read-out, AI helper function on Netlify that answers open questions, installable PWA manifest + service worker, offline TTS voices, per-widget colors, voice "move widget".
+- Test in a real browser (headless Chrome via the browser tool): call `handle('create counter water')` in the console, check `S.widgets` and `localStorage.comp`.

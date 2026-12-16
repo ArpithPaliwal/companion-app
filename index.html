@@ -38,13 +38,13 @@ details summary{cursor:pointer;color:#7fb0ff}
   <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
   <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
  </div>
- <div id="center"><div id="status">Idle</div><div id="heard"></div></div>
+ <div id="center"><div id="status">Idle</div><div id="heard"></div><div id="widgets" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px"></div></div>
  <div id="rcol">
   <div class="card"><h2>Mantra</h2><div id="player"></div><div id="nowp" style="margin-top:6px;color:#7fa3e6;font-size:13px"></div></div>
   <div class="card" style="flex:1"><h2>Discover</h2><div id="info">Say "tell me about" something, or "quote".</div></div>
  </div>
  <div id="bottom">
-  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
+  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
   <div class="card"><details><summary>Settings</summary>
    Wake word <input id="wake">
    Sync key (your Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
@@ -60,7 +60,7 @@ details summary{cursor:pointer;color:#7fb0ff}
 <script>
 const $=id=>document.getElementById(id);
 let dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({wake:'jarvis',ntime:'22:00',links:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+const S=Object.assign({wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -86,13 +86,13 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,wake:S.wake,ntime:S.ntime,vol:S.vol}}
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,wake:S.wake,ntime:S.ntime,vol:S.vol}}
 async function syncNow(){if(!S.key||syncing)return;syncing=true;
  try{
   if(dirty){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   else{const r=await tool('companion_get',{});
-   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[]]);
-    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};if(r.links&&r.links.length)S.links=r.links;if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
+   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[]]);
+    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
   const box=await tool('companion_inbox',{});
   if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
@@ -111,6 +111,7 @@ function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);
 function render(){
  $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span>${v[today()]?'✅':'⬜'} ${k}</span><span>${streak(v)} day streak</span></div>`).join('')||'None yet. Say "track meditation".';
  $('tasks').innerHTML=S.tasks.map(t=>`<div class="row"><span>${t.done?'✅':'⬜'} ${t.t}</span></div>`).join('')||'No tasks.';
+ $('widgets').innerHTML=S.widgets.map(w=>`<div class="card" style="min-width:130px;max-width:220px;text-align:left"><h2>${w.title}</h2>`+(w.type==='counter'?`<div style="font-size:38px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(i=>`<div class="row">${i}</div>`).join('')||'<i>empty</i>'):`<div style="font-size:14px">${w.text||'<i>empty</i>'}</div>`)+'</div>').join('');
  $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
 }
 $('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
@@ -142,6 +143,35 @@ async function handle(c){
  if(m=c.match(/add task (.+)/)){S.tasks.push({t:m[1],done:false});save();render();return say('Added task: '+m[1])}
  if(m=c.match(/task done (.+)|finished task (.+)/)){const q=m[1]||m[2];const t=S.tasks.find(t=>t.t.includes(q));if(t){t.done=true;save();render();return say('Marked done: '+t.t)}}
  if(/clear (done )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
+
+ // ---- widgets by voice ----
+ const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const wid=n=>{n=n.trim();return S.widgets.find(w=>w.title===n)||S.widgets.find(w=>w.title.includes(n)||n.includes(w.title))};
+ const mk=(type,title,extra)=>{if(wid(title))return say(title+' already exists');S.widgets.push(Object.assign({title,type},extra));save();render();say('Created '+type+' '+title)};
+ if(m=c.match(/(?:create|new|make|add) (?:a )?counter (?:called |named )?(.+)/))return mk('counter',m[1],{value:0});
+ if(m=c.match(/(?:create|new|make|add) (?:a )?note (?:called |named )?(.+)/))return mk('note',m[1],{text:''});
+ if(m=c.match(/(?:create|new|make|add) (?:a )?(?:list|widget) (?:called |named )?(.+)/))return mk('list',m[1],{items:[]});
+ for(const w of S.widgets){const t=esc(w.title);
+  if(w.type==='note'&&(m=c.match(new RegExp('^(?:write|put|note|save|add) (.+?) (?:in|into|on|to) (?:the )?(?:note )?'+t+'$')))){w.text=(w.text?w.text+'. ':'')+m[1];save();render();return say('Noted in '+w.title)}
+  if(w.type==='list'&&(m=c.match(new RegExp('^add (.+?) to (?:my |the )?(?:list )?'+t+'(?: list)?$')))){w.items.push(m[1]);save();render();return say('Added '+m[1]+' to '+w.title)}
+  if(w.type==='list'&&(m=c.match(new RegExp('^(?:remove|delete) (.+?) from (?:my |the )?(?:list )?'+t+'(?: list)?$')))){w.items=w.items.filter(i=>!i.includes(m[1]));save();render();return say('Removed')}
+  if(w.type==='counter'){
+   if(m=c.match(new RegExp('^(?:add|plus) (one|\\d+) to (?:the )?(?:counter )?'+t+'$'))||c.match(new RegExp('^(?:increment|increase) (?:the )?(?:counter )?'+t+'$'))){w.value+=(m&&m[1]!=='one'&&m[1]?+m[1]:1);save();render();return say(w.title+' is '+w.value)}
+   if(c.match(new RegExp('^(?:subtract one from|decrement|minus one from) (?:the )?(?:counter )?'+t+'$'))){w.value--;save();render();return say(w.title+' is '+w.value)}
+   if(c.match(new RegExp('^reset (?:the )?(?:counter )?'+t+'$'))){w.value=0;save();render();return say(w.title+' reset')}}
+  if(new RegExp('^(?:read|show|what.?s in) (?:me )?(?:the )?(?:note |list |counter )?'+t+'$').test(c))return say(w.type==='counter'?w.title+' is '+w.value:w.type==='list'?(w.items.join(', ')||'It is empty'):(w.text||'It is empty'));
+  if(w.type==='note'&&c.match(new RegExp('^clear (?:the )?(?:note )?'+t+'$'))){w.text='';save();render();return say('Cleared')}}
+ if(m=c.match(/rename (?:the )?widget (.+?) to (.+)/)){const w=wid(m[1]);if(w){w.title=m[2];save();render();return say('Renamed')}}
+ if(m=c.match(/(?:remove|delete) (?:the )?widget (.+)/)){const w=wid(m[1]);if(w){S.widgets=S.widgets.filter(x=>x!==w);save();render();return say('Removed '+w.title)}return say('No widget called '+m[1])}
+ if(/(?:what|which) widgets|list widgets/.test(c))return say(S.widgets.length?'You have '+S.widgets.map(w=>w.title).join(', '):'No widgets yet. Say create counter water.');
+ // ---- mantras by voice ----
+ const nameOf=u=>S.names[u]||u;
+ if(m=c.match(/^(?:add|save) (?:a |the )?(?:new )?(?:mantra|youtube|link)(?: link)?(?: (?:called|named|as))? ?(.*)/)){let txt='';try{txt=await navigator.clipboard.readText()}catch(e){}
+  const p=parse(txt||'');if(!p.vid&&!p.list)return say('Copy the YouTube link first, then say add mantra and a name.');
+  const u=txt.trim();if(!S.links.includes(u))S.links.push(u);S.names[u]=m[1]||('mantra '+S.links.length);save();render();return say('Saved '+S.names[u]+'. Say play '+S.names[u]+' to hear it.')}
+ if(m=c.match(/^(?:remove|delete) mantra (.+)/)){const u=S.links.find(u=>nameOf(u).includes(m[1]));if(u){S.links=S.links.filter(x=>x!==u);delete S.names[u];save();render();return say('Removed')}return say('No such mantra')}
+ if(/(?:what|which|list) (?:my )?mantras?/.test(c))return say(S.links.length?'You have '+S.links.map(nameOf).join(', '):'No mantras yet. Copy a YouTube link and say add mantra.');
+ if(m=c.match(/^play (?:the )?(?:mantra )?(.+)/)){const u=S.links.find(u=>nameOf(u).toLowerCase().includes(m[1]));if(u){S.idx=S.links.indexOf(u);save();playMantra();return say('Playing '+nameOf(u))}}
+ if(m=c.match(/set (?:the )?(?:night|bedtime|mantra)(?: prompt| time)?(?: time)? to (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?/)){let h=+m[1],mi=m[2]||'00',ap=(m[3]||'').replace(' ','');if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;S.ntime=String(h).padStart(2,'0')+':'+mi;save();render();return say('Night prompt set for '+S.ntime)}
  if(/what.?s on|my tasks|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
 
  if(/what.?s the time|what time|time now|samay/.test(c))return say('It is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
