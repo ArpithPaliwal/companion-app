@@ -33,6 +33,7 @@ body.vfull:not(.isfs) #vfs{display:block}
 body.vfull #vclose{display:block}
 #player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 22px rgba(60,130,255,.3)}
 #ctl{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#ctl button{flex:1;min-width:52px;padding:8px 6px;font-size:15px}
+.edt{background:none;border:0;color:#9cc4ff;font-size:16px;padding:0 6px;cursor:pointer}
 #nowp{margin-top:6px;color:#86a8e8;font-size:13px;min-height:18px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(130,180,255,.14);font-size:15px}
 .row small{color:#86a8e8}
@@ -161,7 +162,7 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
  try{
   const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
   if(r&&typeof r==='object'){
-   for(const rt of r.tasks||[]){const l=S.tasks.find(t=>t.t===rt.t);if(!l){if(!S.tomb.includes(rt.t)){S.tasks.push({t:rt.t,done:!!rt.done,id:rt.id,due:rt.due,gid:rt.gid});ch=true}}else if(rt.done&&!l.done){l.done=true;ch=true}}
+   for(const rt of r.tasks||[]){const l=S.tasks.find(t=>t.t===rt.t);if(!l){if(!S.tomb.includes(rt.t)){S.tasks.push({t:rt.t,done:!!rt.done,id:rt.id,due:rt.due,gid:rt.gid});ch=true}}else if(rt.done&&!l.done&&!(l.und&&Date.now()-l.und<90000)){l.done=true;ch=true}}
    for(const [k,v] of Object.entries(r.trackers||{})){const l=S.trackers[k]||(S.trackers[k]={});for(const d of Object.keys(v))if(!l[d]){l[d]=true;ch=true}}
    if(!dirty&&!S.links.length&&(r.links||[]).length){S.links=r.links;S.names=r.names||S.names;ch=true}
    if(!dirty)for(const k of ['widgets','alarms','reminders','routines','saved'])if(!(S[k]||[]).length&&(r[k]||[]).length){S[k]=r[k];ch=true}
@@ -201,7 +202,7 @@ function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
   if(o.op==='set'&&Array.isArray(o.value)){S[k]=o.value;if(k==='tasks')S.tomb=S.tomb||[]}
   else if(o.op==='add'&&o.item!=null){const it=o.item;if(k==='tasks'){const t=typeof it==='string'?{t:it}:it;if(!S.tasks.some(x=>x.t===t.t))S.tasks.push({done:false,id:Date.now()+Math.random(),...t});S.tomb=(S.tomb||[]).filter(x=>x!==t.t)}else S[k].push(it)}
   else if(o.op==='remove'){const gone=S[k].filter(hit);if(k==='tasks')S.tomb=(S.tomb||[]).concat(gone.map(x=>x.t));S[k]=S[k].filter(x=>!hit(x))}
-  else if(o.op==='update'&&o.changes){S[k].filter(hit).forEach(x=>Object.assign(x,o.changes))}
+  else if(o.op==='update'&&o.changes){S[k].filter(hit).forEach(x=>{if(k==='tasks'){if(o.changes.t&&o.changes.t!==x.t)S.tomb=(S.tomb||[]).concat([x.t]);if(o.changes.done===false)x.und=Date.now()}Object.assign(x,o.changes)})}
  }catch(e){}}
  save();render();if(typeof alarmCheck==='function')try{alarmCheck()}catch(e){}}
 
@@ -217,7 +218,7 @@ function alarmCheck(){const d=new Date(),hm=d.toTimeString().slice(0,5),key=toda
  for(const a of S.alarms)if(a.t===hm&&a.fired!==key){a.fired=key;if(a.once)a.dead=true;ring(a.label||'Alarm');save()}
  S.alarms=S.alarms.filter(a=>!a.dead);
  for(const r of S.routines)if(r.t===hm&&r.fired!==key){r.fired=key;save();runRoutine(r)}
- for(const m of (S.msch||[]))if(m.on!==false&&m.t===hm&&m.fired!==key){m.fired=key;save();mantraTime()}
+ for(const m of (S.msch||[]))if(m.on!==false&&m.t===hm&&m.fired!==key&&(!m.days||!m.days.length||m.days.includes(d.getDay()))){m.fired=key;save();mantraTime(m)}
  for(const r of S.reminders)if(r.ts<=Date.now()&&!r.dead){r.dead=true;ring(r.label||'Reminder');}
  if(S.reminders.some(r=>r.dead)){S.reminders=S.reminders.filter(r=>!r.dead);save()}}
 setInterval(alarmCheck,1000);
@@ -239,7 +240,7 @@ function render(){
  const ring=(k,v)=>{const s=streak(v),done=!!v[today()],C=(2*Math.PI*26).toFixed(1),p=Math.min(s,21)/21;let dots='';for(let n=6;n>=0;n--){const d=new Date();d.setDate(d.getDate()-n);dots+='<i class="hd'+(v[d.toLocaleDateString('en-CA')]?' on':'')+'"></i>'}
   return `<div class="hab${done?' done':''}" data-act="tmark" data-k="${k}"><svg viewBox="0 0 64 64"><circle class="t" cx="32" cy="32" r="26"/><circle class="p" cx="32" cy="32" r="26" stroke-dasharray="${C}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}"/><text x="32" y="33">${s}</text></svg><b>${k}</b><small>${done?'Done today':'Tap to mark'}</small><span class="dots">${dots}</span><span class="hx" data-act="dtracker" data-k="${k}">&times;</span></div>`};
  $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>ring(k,v)).join('')||'<small>No habits yet. Add one below.</small>';
- $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}${t.due?` <small style="color:${!t.done&&t.due<Date.now()?'#ff9aa8':'#86a8e8'}">${new Date(t.due).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}</small>`:''}</span>${X('dtask',i)}</div>`).join('')||'<small>No tasks yet.</small>';
+ $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}${t.due?` <small style="color:${!t.done&&t.due<Date.now()?'#ff9aa8':'#86a8e8'}">${new Date(t.due).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}</small>`:''}</span><button class="edt" data-act="etask" data-i="${i}" title="Edit">✎</button>${X('dtask',i)}</div>`).join('')||'<small>No tasks yet.</small>';
  $('widgets').innerHTML=S.widgets.map((w,i)=>`<div class="card wid"><h2>${w.title}</h2>${X('dwidget',i)}`+(w.type==='counter'?`<div style="font-size:36px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(x=>`<div class="row">${x}</div>`).join('')||'<small>empty</small>'):`<div style="font-size:14px">${w.text||'<small>empty</small>'}</div>`)+'</div>').join('');
  $('results').innerHTML=results.map((v,i)=>`<div class="res" data-act="pres" data-i="${i}"><img src="${v.thumb||''}" alt=""><div><b>${v.title}</b><br><small>${v.by||''}</small></div></div>`).join('')||'<small>Ask Claude to play something. Results appear here.</small>';
  $('mantras').innerHTML=S.links.map((u,i)=>`<div class="row"><span>🕉 ${S.names[u]||u}</span><span><button class="go" data-act="pman" data-i="${i}">▶</button> ${X('dman',i)}</span></div>`).join('')||'<small>No mantras yet. Say "add this to mantra list" while a video plays.</small>';
@@ -256,7 +257,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  if(a==='pres')return playResult(i);
  if(a==='pman'){S.idx=i;save();playMantra();return}
  if(a==='psav'){const v=S.saved[i];if(v&&ready){yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title}}return}
- if(a==='dtask'){(S.tomb=S.tomb||[]).push(S.tasks[i].t);S.tasks.splice(i,1)}else if(a==='ttask')S.tasks[i].done=!S.tasks[i].done;
+ if(a==='dtask'){(S.tomb=S.tomb||[]).push(S.tasks[i].t);S.tasks.splice(i,1)}else if(a==='ttask'){S.tasks[i].done=!S.tasks[i].done;if(!S.tasks[i].done)S.tasks[i].und=Date.now()}else if(a==='etask'){const nt=prompt('Edit task',S.tasks[i].t);if(nt&&nt.trim()&&nt.trim()!==S.tasks[i].t){(S.tomb=S.tomb||[]).push(S.tasks[i].t);S.tasks[i].t=nt.trim()}}
  else if(a==='dtracker')delete S.trackers[k];else if(a==='tmark'){const v=S.trackers[k];if(v[today()])delete v[today()];else v[today()]=true}
  else if(a==='dwidget')S.widgets.splice(i,1);else if(a==='dalarm')S.alarms.splice(i,1);else if(a==='drem')S.reminders.splice(i,1);
  else if(a==='droutine')S.routines.splice(i,1);else if(a==='dsaved')S.saved.splice(i,1);
@@ -323,10 +324,13 @@ document.addEventListener('pointerdown',()=>{if(mutedFallback){try{yt.unMute();y
 function playResult(i){if(!results[i])return;if(!ready)return say('The player is still loading, try again in a few seconds.');resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;ensurePlay();say('Playing '+v.title.slice(0,70))}
 function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if(!S.saved.some(v=>v.id===nowPlaying.id))S.saved.push({id:nowPlaying.id,title:nowPlaying.title||nowPlaying.id});save();showTab('saved');say('Saved '+(nowPlaying.title||'this').slice(0,60))}
 function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
-async function mantraTime(){try{stopRing()}catch(e){}try{await handle('stop')}catch(e){}try{vFull(false)}catch(e){}
+let mantraStopT=null;
+async function mantraTime(m){clearTimeout(mantraStopT);try{stopRing()}catch(e){}try{await handle('stop')}catch(e){}try{vFull(false)}catch(e){}
  await new Promise(r=>setTimeout(r,700));if(!S.links.length)return say('Mantra time, but no mantra is added.');
- say('Mantra time');await new Promise(r=>setTimeout(r,1800));playMantra();setTimeout(()=>vFull(true),3500)}
-function schedText(){return (S.msch||[]).length?(S.msch.map(m=>m.t+(m.on===false?' (off)':'')).join(', ')):'none'}
+ if(m&&m.link){const ix=S.links.indexOf(m.link);if(ix>=0)S.idx=ix}
+ say('Mantra time');await new Promise(r=>setTimeout(r,1800));playMantra();setTimeout(()=>vFull(true),3500);
+ if(m&&+m.mins>0)mantraStopT=setTimeout(()=>{stopMantra();say('Mantra finished')},m.mins*60000)}
+function schedText(){return (S.msch||[]).length?(S.msch.map(m=>m.t+(m.mins?' for '+m.mins+' minutes':'')+(m.on===false?' (off)':'')).join(', ')):'none'}
 async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
 
 // ---- Google Calendar + Tasks (OAuth in the browser; token kept in memory only) ----
@@ -437,17 +441,21 @@ async function handle(c){
  if(/\b(?:exit|leave|close|end|quit|minimi[sz]e|shrink)\b.*\b(?:full ?screen|theat(?:er|re)|video)\b|\b(?:small|normal|windowed|original) (?:screen|size|mode)\b|^(?:exit|minimi[sz]e)$/.test(c)){vFull(false);return say('Okay')}
  if(/\b(?:full ?screen|theat(?:er|re) mode|maximi[sz]e|full size|make it (?:big|bigger|large)|expand)\b/.test(c)){return vFull(true)}
  if(m=c.match(/^(?:watch|open video of) (.+)/)){await searchYT(m[1]);setTimeout(()=>vFull(true),3500);return}
- if(m=c.match(/^(?:fast )?(?:forward|skip|skip ahead|skip forward|ahead|seek forward|go forward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1))}
- if(m=c.match(/^(?:rewind|back|backward|skip back|go back|seek back|seek backward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(-(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1)))}
+const NUMW={one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20,thirty:30,forty:40,sixty:60};
+ const secOf=(n,u)=>(NUMW[n]||+n||10)*(u&&u[0]==='m'&&!/^(?:s|sec)/.test(u)?60:1);
+ if(m=c.match(/^(?:fast |go |seek |skip )?(?:forwards?|ahead|skip|skip ahead|skip forward|forward by|skip by)(?: ([a-z0-9]+))?(?: ?(s|secs?|seconds?|m|mins?|minutes?))?$/))return seekBy(secOf(m[1],m[2]));
+ if(m=c.match(/^(?:go |seek |skip |jump )?(?:rewind|back|backwards?|go back|skip back|back by|rewind by)(?: ([a-z0-9]+))?(?: ?(s|secs?|seconds?|m|mins?|minutes?))?$/))return seekBy(-secOf(m[1],m[2]));
+ if(m=c.match(/^([a-z0-9]+) ?(s|secs?|seconds?|m|mins?|minutes?) (forward|forwards|ahead|back|backward|backwards|rewind)$/))return seekBy((/^(?:back|rewind)/.test(m[3])?-1:1)*secOf(m[1],m[2]));
  if(/^(?:restart|from the start|from start|replay)$/.test(c)){try{yt.seekTo(0,true);yt.playVideo()}catch(e){}return say('From the start')}
 
  if(/^mantra now$|^start (?:the )?mantra now$/.test(c))return mantraTime();
- if(m=c.match(/^(?:mantra schedule|schedule mantra|mantra time|mantra at|mantra every day at) ?(add|remove|delete|off|on)? ?(?:at )?([0-9]{1,2})(?:[: ]([0-9]{2}))? ?(a m|p m|am|pm)?$/)){S.msch=S.msch||[];const tm=m[4]?to24(m[2],m[3],m[4]):String(m[2]).padStart(2,'0')+':'+(m[3]||'00');
+ if(m=c.match(/^(?:mantra schedule|schedule mantra|mantra time|mantra at|mantra every day at) ?(add|remove|delete|off|on)? ?(?:at )?([0-9]{1,2})(?:[: ]([0-9]{2}))? ?(a m|p m|am|pm)?(?: for ([0-9]+) ?(?:minutes?|mins?))?$/)){S.msch=S.msch||[];const tm=m[4]?to24(m[2],m[3],m[4]):String(m[2]).padStart(2,'0')+':'+(m[3]||'00');
   if(m[1]==='remove'||m[1]==='delete'){S.msch=S.msch.filter(x=>x.t!==tm);save();return say('Removed mantra time '+tm)}
   if(m[1]==='off'||m[1]==='on'){S.msch.forEach(x=>{if(x.t===tm)x.on=m[1]==='on'});save();return say('Mantra at '+tm+' is '+m[1])}
-  if(!S.msch.some(x=>x.t===tm))S.msch.push({t:tm,on:true});S.msch.sort((a,b)=>a.t<b.t?-1:1);save();return say('Mantra will start every day at '+tm)}
+  if(!S.msch.some(x=>x.t===tm))S.msch.push(m[5]?{t:tm,on:true,mins:+m[5]}:{t:tm,on:true});S.msch.sort((a,b)=>a.t<b.t?-1:1);save();return say('Mantra will start every day at '+tm)}
  if(/^(?:mantra schedule|schedule mantra) (?:clear|remove all|delete all|cancel)$/.test(c)){S.msch=[];save();return say('Mantra schedule cleared')}
  if(/^(?:mantra schedule|schedule mantra|when is (?:the )?mantra|mantra times?)(?: list)?$/.test(c))return say('Mantra schedule: '+schedText());
+ if(m=c.match(/^(?:edit|rename|change|update) (?:the )?task (.+?) (?:to|as|into) (.+)$/)){const tk=S.tasks.find(x=>x.t.toLowerCase().includes(m[1]));if(!tk)return say('I could not find that task.');(S.tomb=S.tomb||[]).push(tk.t);tk.t=m[2].replace(/^./,x=>x.toUpperCase());save();render();return say('Task changed to '+tk.t)}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -514,9 +522,8 @@ async function handle(c){
  if(/quote|inspire/.test(c)){return say(await quote())}
  if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
  if(!snapped){const sn=snapWords(c);if(sn!==c){const r=new String(sn);r.__snapped=1;return handle(r)}}
- if(inboxMode){$('status').textContent='Not understood: '+c;return}
  const open=S.tasks.filter(t=>!t.done).length;$('info').textContent='I did not understand: "'+c+'"\n\nTry: what are my tasks, add task X, play X, set alarm for 6 30 am, what is the weather, create counter X, run routine X, volume 30, bye.';
- say('Sorry, I did not get that. You have '+open+' open task'+(open===1?'':'s')+'. Try asking about your tasks, alarms, widgets, or say play and a song name.');
+ say('Sorry, I did not get that.')
 }
 
 function listen(){

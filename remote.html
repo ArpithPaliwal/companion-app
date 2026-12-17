@@ -38,7 +38,7 @@ input{width:100%}
 #tap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(2,4,13,.88);z-index:9;font-size:24px;text-align:center;padding:20px}
 #tap button{font-size:22px;padding:16px 40px;border-radius:999px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
 #msg{color:#ffb4bd;font-size:14px;padding:0 18px;min-height:18px;text-align:center}
-*[id*="netlify" i],*[class*="netlify" i],a[href*="netlify.com"],iframe[id^=nl-],#nl-badge-frame,[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}</style></head><body>
+*[id*="netlify" i],*[class*="netlify" i],a[href*="netlify.com"],iframe[id^=nl-],#nl-badge-frame,[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}.item .x{margin-left:8px;font-size:18px;padding:0 6px;cursor:pointer;color:#ff9aa8}.item .e{margin-left:auto;font-size:17px;padding:0 6px;cursor:pointer;color:#9cc4ff}.item .t{flex:1;min-width:0;overflow-wrap:anywhere}.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}.chip{padding:6px 9px;font-size:13px;border-radius:999px}.chip.on{background:#2f6bff}select{font:inherit;color:#e3edff;background:rgba(35,70,170,.5);border:1px solid rgba(130,180,255,.4);border-radius:12px;padding:12px 8px;font-size:15px;max-width:100%}</style></head><body>
 <header><h1>Companion Remote</h1><span id="conn">connecting…</span></header>
 <div id="hero">
  <div id="orb" class="off"></div>
@@ -52,8 +52,11 @@ input{width:100%}
  <section class="card"><h2>Player</h2><div class="grid" id="quick"></div></section>
  <section class="card"><h2>Say or type a command</h2>
   <div class="row"><input id="cmd" placeholder="e.g. watch om namah shivaya" autocomplete="off"><button id="send" type="button">Send</button></div></section>
- <section class="card"><h2>Mantra schedule <small style="letter-spacing:0;color:#86a8e8">stops everything and plays mantra</small></h2><div id="msch" class="empty">loading…</div>
-  <div class="row"><input id="mtime" type="time" value="06:00"><button id="madd" type="button">Add time</button><button id="mnow" type="button">Play now</button></div></section>
+ <section class="card"><h2>Mantra routine <small style="letter-spacing:0;color:#86a8e8">at the time it stops everything and plays</small></h2><div id="msch" class="empty">loading…</div>
+  <div class="row"><input id="mtime" type="time" value="06:00" style="max-width:130px"><select id="mlink"></select></div>
+  <div class="row"><input id="mmins" type="number" min="0" placeholder="Play for minutes (empty = until stopped)"></div>
+  <div class="chips" id="mdays"></div>
+  <div class="row"><button id="madd" type="button">Add routine</button><button id="mnow" type="button">Play now</button></div></section>
  <section class="card"><h2>Tasks <small id="tcount" style="letter-spacing:0;color:#86a8e8"></small></h2><div id="tasks" class="empty">loading…</div>
   <div class="row"><input id="newtask" placeholder="New task" autocomplete="off"><button id="addtask" type="button">Add</button></div></section>
  <section class="card"><h2>Habits</h2><div id="habits" class="empty">loading…</div>
@@ -68,7 +71,8 @@ let KEY=localStorage.getItem('rkey')||'';
 (function(){const m=location.hash.match(/key=([^&]+)/);if(m){KEY=decodeURIComponent(m[1]);localStorage.setItem('rkey',KEY);history.replaceState(null,'',location.pathname)}
  if(!KEY){try{KEY=(JSON.parse(localStorage.getItem('comp')||'{}').key)||''}catch(e){}}if(!KEY)KEY=DEFAULT_KEY})();
 async function tool(n,a){if(!KEY)throw new Error('no key');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+KEY,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
-let mlist=[];
+const DN=['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+let mlist=[],cur=null,holdUntil=0,mdays=[0,1,2,3,4,5,6];
 const today=()=>new Date().toLocaleDateString('en-CA');
 function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
 
@@ -86,20 +90,32 @@ $('cmd').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
 
 // ---- tasks and habits (MCP tools companion_get / task_add / task_done / tracker_mark) ----
 async function load(){try{const s=await tool('companion_get',{});$('conn').textContent='connected';
-  const ts=(s.tasks||[]);$('tcount').textContent=ts.filter(t=>!t.done).length+' open';
-  $('tasks').className='';$('tasks').innerHTML=ts.map((t,i)=>'<div class="item'+(t.done?' done':'')+'" data-t="'+encodeURIComponent(t.t)+'"><span class="b">'+(t.done?'✓':'')+'</span>'+esc(t.t)+(t.due?'<small>'+esc(String(t.due).slice(0,10))+'</small>':'')+'</div>').join('')||'<span class="empty">No tasks.</span>';
-  mlist=(s.msch||[]);$('msch').className='';$('msch').innerHTML=mlist.map(m=>'<div class="item'+(m.on===false?' done':'')+'" data-m="'+m.t+'"><span class="b">'+(m.on===false?'':'✓')+'</span>every day '+m.t+'<small data-del="'+m.t+'" style="font-size:20px;padding:0 6px">✕</small></div>').join('')||'<span class="empty">No mantra times set.</span>';
-  const tr=s.trackers||{};$('habits').className='';$('habits').innerHTML=Object.entries(tr).map(([k,v])=>'<div class="item'+(v[today()]?' done':'')+'" data-h="'+encodeURIComponent(k)+'"><span class="b">'+(v[today()]?'✓':'')+'</span>'+esc(k)+'<small>'+streak(v)+' day streak</small></div>').join('')||'<span class="empty">No habits yet.</span>'}
+  if(Date.now()<holdUntil)return;cur=s;paint()}
  catch(e){$('conn').textContent=KEY?'offline':'no key'}}
+function paint(){const s=cur;if(!s)return;
+  const ts=(s.tasks||[]);$('tcount').textContent=ts.filter(t=>!t.done).length+' open';
+  $('tasks').className='';$('tasks').innerHTML=ts.map((t,i)=>'<div class="item'+(t.done?' done':'')+'" data-i="'+i+'"><span class="b" data-a="tg">'+(t.done?'✓':'')+'</span><span class="t">'+esc(t.t)+'</span>'+(t.due?'<small>'+esc(new Date(t.due).toLocaleDateString([], {day:"numeric",month:"short"}))+'</small>':'')+'<span class="e" data-a="ed">✎</span><span class="x" data-a="rm">✕</span></div>').join('')||'<span class="empty">No tasks.</span>';
+  mlist=(s.msch||[]);const nm=u=>((s.names||{})[u])||u;
+  $('msch').className='';$('msch').innerHTML=mlist.map((m,i)=>'<div class="item'+(m.on===false?' done':'')+'" data-i="'+i+'"><span class="b" data-a="mt">'+(m.on===false?'':'✓')+'</span><span class="t"><b>'+m.t+'</b> '+(m.link?esc(String(nm(m.link)).slice(0,28)):'mantra')+(m.mins?' · '+m.mins+' min':'')+(m.days&&m.days.length&&m.days.length<7?' · '+m.days.map(d=>DN[d]).join(' '):'')+'</span><span class="x" data-a="mr">✕</span></div>').join('')||'<span class="empty">No mantra routines.</span>';
+  const sel=$('mlink');if(sel.dataset.n!==String((s.links||[]).length)+JSON.stringify(s.names||{}).length){sel.dataset.n=String((s.links||[]).length)+JSON.stringify(s.names||{}).length;sel.innerHTML='<option value="">Current mantra</option>'+(s.links||[]).map(u=>'<option value="'+esc(u)+'">'+esc(String(nm(u)).slice(0,40))+'</option>').join('')}
+  const tr=s.trackers||{};$('habits').className='';$('habits').innerHTML=Object.entries(tr).map(([k,v])=>'<div class="item'+(v[today()]?' done':'')+'" data-h="'+encodeURIComponent(k)+'"><span class="b">'+(v[today()]?'✓':'')+'</span>'+esc(k)+'<small>'+streak(v)+' day streak</small></div>').join('')||'<span class="empty">No habits yet.</span>'}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-$('tasks').onclick=async e=>{const r=e.target.closest('[data-t]');if(!r||r.classList.contains('done'))return;await tool('companion_task_done',{title:decodeURIComponent(r.dataset.t)}).catch(()=>{});load()};
+const apply=async ops=>{holdUntil=Date.now()+5000;try{await tool('companion_apply',{ops:JSON.stringify(ops)})}catch(e){$('msg').textContent='Could not save ('+e.message+')'}};
+$('tasks').onclick=async e=>{const r=e.target.closest('[data-i]');const a=e.target.dataset.a;if(!r||!a||!cur)return;const k=+r.dataset.i,tk=cur.tasks[k];if(!tk)return;
+ if(a==='tg'){tk.done=!tk.done;paint();await apply([{op:'update',key:'tasks',match:tk.t,changes:{done:tk.done}}])}
+ else if(a==='rm'){if(!confirm('Delete "'+tk.t+'"?'))return;cur.tasks.splice(k,1);paint();await apply([{op:'remove',key:'tasks',match:tk.t}])}
+ else if(a==='ed'){const nt=prompt('Edit task',tk.t);if(!nt||!nt.trim()||nt.trim()===tk.t)return;const old=tk.t;tk.t=nt.trim();paint();await apply([{op:'update',key:'tasks',match:old,changes:{t:nt.trim()}}])}};
+$('msch').onclick=async e=>{const r=e.target.closest('[data-i]');const a=e.target.dataset.a;if(!r||!a||!cur)return;const k=+r.dataset.i,m=mlist[k];if(!m)return;
+ if(a==='mt'){m.on=m.on===false;paint();await apply([{op:'update',key:'msch',match:m.t,changes:{on:m.on}}])}
+ else if(a==='mr'){mlist.splice(k,1);cur.msch=mlist;paint();await apply([{op:'remove',key:'msch',match:m.t}])}};
+$('mdays').innerHTML=DN.map((d,i)=>'<button type="button" class="chip on" data-d="'+i+'">'+d+'</button>').join('');
+$('mdays').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=+b.dataset.d;mdays=mdays.includes(d)?mdays.filter(x=>x!==d):mdays.concat([d]).sort();b.classList.toggle('on',mdays.includes(d))};
+$('madd').onclick=async()=>{const v=$('mtime').value;if(!v||!mdays.length)return;const it={t:v,on:true};if($('mlink').value)it.link=$('mlink').value;const mi=+$('mmins').value;if(mi>0)it.mins=mi;if(mdays.length<7)it.days=mdays.slice();
+ if(cur){cur.msch=(cur.msch||[]).concat([it]);mlist=cur.msch;paint()}await apply([{op:'add',key:'msch',item:it}])};
+$('mnow').onclick=()=>send('mantra now');
 $('habits').onclick=async e=>{const r=e.target.closest('[data-h]');if(!r||r.classList.contains('done'))return;await tool('companion_tracker_mark',{name:decodeURIComponent(r.dataset.h)}).catch(()=>{});load()};
 $('addtask').onclick=async()=>{const v=$('newtask').value.trim();if(!v)return;$('newtask').value='';await tool('companion_task_add',{title:v}).catch(()=>{});load()};
 $('addhabit').onclick=async()=>{const v=$('newhabit').value.trim();if(!v)return;$('newhabit').value='';await tool('companion_tracker_mark',{name:v}).catch(()=>{});load()};
-$('msch').onclick=async e=>{const d=e.target.closest('[data-del]');if(d){await send('mantra schedule remove '+d.dataset.del);setTimeout(load,900);setTimeout(load,3500);return}
- const r=e.target.closest('[data-m]');if(r){const m=mlist.find(x=>x.t===r.dataset.m);await send('mantra schedule '+(m&&m.on===false?'on ':'off ')+r.dataset.m);setTimeout(load,900);setTimeout(load,3500)}};
-$('madd').onclick=async()=>{const v=$('mtime').value;if(!v)return;await send('mantra schedule add '+v);setTimeout(load,900);setTimeout(load,3500)};
-$('mnow').onclick=()=>send('mantra now');
 load();setInterval(load,6000);
 
 // ---- listening: starts only when you press the button ----
