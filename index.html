@@ -73,6 +73,23 @@ details summary{cursor:pointer;color:#83b6ff}
 #player{max-height:54vh;width:100%;margin:0 auto}
 #rcol .card:last-child{flex:1;min-height:0}
 @media(max-width:800px){#wrap{grid-template-columns:1fr;grid-template-rows:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}#center{flex-direction:column}#status{max-width:100%;text-align:center}#lcol{overflow:visible}#lcol .card:nth-child(1),#lcol .card:nth-child(3){max-height:none}}
+
+#trackers{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.hab{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border-radius:16px;border:1px solid rgba(130,180,255,.25);background:rgba(20,50,140,.35);cursor:pointer;text-align:center}
+.hab svg{width:62px;height:62px}
+.hab .t{fill:none;stroke:rgba(130,180,255,.22);stroke-width:6}
+.hab .p{fill:none;stroke:#5ab0ff;stroke-width:6;stroke-linecap:round;transform:rotate(-90deg);transform-origin:32px 32px}
+.hab text{fill:#fff;font-size:20px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.hab b{font-size:14px;overflow-wrap:anywhere;line-height:1.1}
+.hab small{color:#86a8e8;font-size:11px}
+.hab.done{border-color:#4be3d0;box-shadow:0 0 16px rgba(75,227,208,.35)}
+.hab.done .p{stroke:#4be3d0}.hab.done small{color:#4be3d0}
+.dots{display:flex;gap:3px;margin-top:2px}.hd{width:7px;height:7px;border-radius:50%;background:rgba(130,180,255,.25)}.hd.on{background:#4be3d0}
+.hx{position:absolute;top:2px;right:6px;color:#ff9aa8;font-size:16px;opacity:.7}
+.hadd{display:flex;gap:6px;margin-top:8px}.hadd input{margin:0;flex:1}
+#lcol .card:nth-child(3){order:0;flex:1 1 auto;max-height:none}
+#lcol .card:nth-child(4){order:1;flex:1 1 auto}
+#lcol .card:nth-child(1){order:2;flex:none;max-height:12vh}
 </style></head><body>
 <canvas id="bg"></canvas>
 <div id="dim"></div>
@@ -83,7 +100,7 @@ details summary{cursor:pointer;color:#83b6ff}
  <div id="lcol">
   <div class="card"><h2>Routines and alarms</h2><div id="routines"></div></div>
   <div class="card"><h2>Calendar</h2><div id="cal"></div></div>
-  <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
+  <div class="card" id="habcard"><h2>Habit tracker</h2><div id="trackers"></div><div class="hadd"><input id="hname" placeholder="New habit" autocomplete="off"><button id="hadd" type="button">Add</button></div></div>
   <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
  </div>
  <div id="center"><div id="widgets"></div><div id="status">Idle</div><div id="heard"></div><div id="timer"></div></div>
@@ -207,7 +224,9 @@ function render(){
  const rem=S.reminders.map((r,i)=>`<div class="row"><span>🔔 ${new Date(r.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} <small>${r.label}</small></span>${X('drem',i)}</div>`).join('');
  const rts=S.routines.map((r,i)=>`<div class="row" style="align-items:flex-start"><span>🔁 <b>${r.name}</b> <small>at ${r.t}</small><br><small>${r.steps.length?r.steps.join(' → '):'no steps yet, say: add step play mantra to routine '+r.name}</small></span>${X('droutine',i)}</div>`).join('');
  $('routines').innerHTML=`<div class="row"><span>🌙 Night mantra prompt <small>${S.ntime}</small></span></div>`+rts+alarms+rem;
- $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span class="chk" data-act="tmark" data-k="${k}">${v[today()]?'✅':'⬜'} ${k}</span><span><small>${streak(v)} day streak</small> ${X('dtracker',0,k)}</span></div>`).join('')||'<small>None yet. Say "track meditation".</small>';
+ const ring=(k,v)=>{const s=streak(v),done=!!v[today()],C=(2*Math.PI*26).toFixed(1),p=Math.min(s,21)/21;let dots='';for(let n=6;n>=0;n--){const d=new Date();d.setDate(d.getDate()-n);dots+='<i class="hd'+(v[d.toLocaleDateString('en-CA')]?' on':'')+'"></i>'}
+  return `<div class="hab${done?' done':''}" data-act="tmark" data-k="${k}"><svg viewBox="0 0 64 64"><circle class="t" cx="32" cy="32" r="26"/><circle class="p" cx="32" cy="32" r="26" stroke-dasharray="${C}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}"/><text x="32" y="33">${s}</text></svg><b>${k}</b><small>${done?'Done today':'Tap to mark'}</small><span class="dots">${dots}</span><span class="hx" data-act="dtracker" data-k="${k}">&times;</span></div>`};
+ $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>ring(k,v)).join('')||'<small>No habits yet. Add one below.</small>';
  $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}${t.due?` <small style="color:${!t.done&&t.due<Date.now()?'#ff9aa8':'#86a8e8'}">${new Date(t.due).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}</small>`:''}</span>${X('dtask',i)}</div>`).join('')||'<small>No tasks yet.</small>';
  $('widgets').innerHTML=S.widgets.map((w,i)=>`<div class="card wid"><h2>${w.title}</h2>${X('dwidget',i)}`+(w.type==='counter'?`<div style="font-size:36px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(x=>`<div class="row">${x}</div>`).join('')||'<small>empty</small>'):`<div style="font-size:14px">${w.text||'<small>empty</small>'}</div>`)+'</div>').join('');
  $('results').innerHTML=results.map((v,i)=>`<div class="res" data-act="pres" data-i="${i}"><img src="${v.thumb||''}" alt=""><div><b>${v.title}</b><br><small>${v.by||''}</small></div></div>`).join('')||'<small>Ask Claude to play something. Results appear here.</small>';
@@ -218,6 +237,8 @@ function render(){
  $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('links').value=S.links.join('\n');
 }
 function showTab(t){tab=t;render()}
+$('hadd').onclick=()=>{const n=$('hname').value.trim().toLowerCase();if(!n)return;S.trackers[n]=S.trackers[n]||{};$('hname').value='';save();render()};
+$('hname').addEventListener('keydown',e=>{if(e.key==='Enter')$('hadd').click()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,k=b.dataset.k;
  if(a==='tab')return showTab(b.dataset.v);
  if(a==='pres')return playResult(i);
