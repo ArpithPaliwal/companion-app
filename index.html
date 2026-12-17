@@ -90,7 +90,7 @@ details summary{cursor:pointer;color:#83b6ff}
 #lcol .card:nth-child(3){order:0;flex:1 1 auto;max-height:none}
 #lcol .card:nth-child(4){order:1;flex:1 1 auto}
 #lcol .card:nth-child(1){order:2;flex:none;max-height:12vh}
-</style></head><body>
+*[id*="netlify" i],*[class*="netlify" i],a[href*="netlify.com"],iframe[id^=nl-],#nl-badge-frame,[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}</style></head><body>
 <canvas id="bg"></canvas>
 <div id="dim"></div>
 <div id="ring" style="display:none;position:fixed;inset:0;z-index:8;background:radial-gradient(circle,#1a3fa8e6,#02040df2);flex-direction:column;align-items:center;justify-content:center;gap:18px"><div id="ringtxt" style="font-size:34px;color:#9be7ff;text-shadow:0 0 20px #3aa0ff;text-align:center"></div><div style="display:flex;gap:16px"><button id="rstop" style="font-size:24px;padding:18px 38px;background:#2f6bff">Stop</button><button id="rsnz" style="font-size:24px;padding:18px 38px">Snooze 5 min</button></div></div>
@@ -150,6 +150,7 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 
 // ---- cloud sync + MCP bridge (Learning Galaxy API) ----
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
+if(!S.key)S.key='cmpD5K4xFicamQq7UErflKlbNeRBxvH3xiQPIC2POd7';
 async function tool(n,a){if(S.offline)throw new Error('offline');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
 function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null,listen:S.listen||null,hb:S.hb||null}}
@@ -559,6 +560,6 @@ document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement){try
 try{if(localStorage.getItem('comp_auto')==='1')setTimeout(()=>$('go').click(),700)}catch(e){}
 if(!S.v3){S.engine='cloud';S.stt='google';S.v3=1;localStorage.setItem('comp',JSON.stringify(S))}
 render();
-new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
+new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-],[id^=nl-badge],[id*="netlify" i]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>

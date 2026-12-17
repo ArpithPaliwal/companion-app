@@ -38,7 +38,7 @@ input{width:100%}
 #tap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(2,4,13,.88);z-index:9;font-size:24px;text-align:center;padding:20px}
 #tap button{font-size:22px;padding:16px 40px;border-radius:999px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
 #msg{color:#ffb4bd;font-size:14px;padding:0 18px;min-height:18px;text-align:center}
-</style></head><body>
+*[id*="netlify" i],*[class*="netlify" i],a[href*="netlify.com"],iframe[id^=nl-],#nl-badge-frame,[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}</style></head><body>
 <div id="tap"><div id="taptxt">Tap once to allow the microphone</div><button id="tapbtn">Start listening</button></div>
 <header><h1>Companion Remote</h1><span id="conn">connecting…</span></header>
 <div id="hero">
@@ -62,9 +62,10 @@ input{width:100%}
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 const $=i=>document.getElementById(i);
 // key: #key=... in the address, else the one saved by the Companion app on this site
+const DEFAULT_KEY='cmpD5K4xFicamQq7UErflKlbNeRBxvH3xiQPIC2POd7'; // companion-only key (cannot read notes or anything else)
 let KEY=localStorage.getItem('rkey')||'';
 (function(){const m=location.hash.match(/key=([^&]+)/);if(m){KEY=decodeURIComponent(m[1]);localStorage.setItem('rkey',KEY);history.replaceState(null,'',location.pathname)}
- if(!KEY){try{KEY=(JSON.parse(localStorage.getItem('comp')||'{}').key)||''}catch(e){}}})();
+ if(!KEY){try{KEY=(JSON.parse(localStorage.getItem('comp')||'{}').key)||''}catch(e){}}if(!KEY)KEY=DEFAULT_KEY})();
 async function tool(n,a){if(!KEY)throw new Error('no key');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+KEY,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 const today=()=>new Date().toLocaleDateString('en-CA');
 function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
@@ -119,4 +120,5 @@ setTimeout(()=>{if(!running&&wantOn)showTap()},2500);
 (async function wl(){try{await navigator.wakeLock.request('screen')}catch(e){}})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{navigator.wakeLock.request('screen')}catch(e){}startRec()}});
 document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement){try{const r=document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}}},{once:false});
+new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-],[id^=nl-badge],[id*="netlify" i]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
 </script></body></html>
