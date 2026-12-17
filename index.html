@@ -87,7 +87,8 @@ details summary{cursor:pointer;color:#83b6ff}
 <script>
 const $=id=>document.getElementById(id);
 let sessionOn=false,sessionEnd=0,capRun=false,nowPlaying=null,results=[],resIdx=0,ytAsk=false,tab='results',ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],brain:'claude',dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+(()=>{const m=location.hash.match(/key=([^&]+)/);if(m){try{const o=JSON.parse(localStorage.getItem('comp')||'{}');o.key=decodeURIComponent(m[1]);localStorage.setItem('comp',JSON.stringify(o));history.replaceState(null,'',location.pathname)}catch(e){}}})();
+const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],brain:'auto',dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -114,19 +115,23 @@ const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
 function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol}}
-async function syncNow(){if(!S.key||syncing)return;syncing=true;
+async function syncNow(){if(syncing)return;if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
  try{
-  if(dirty){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
-  else{const r=await tool('companion_get',{});
-   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets,S.alarms,S.reminders,S.routines,S.saved]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[],r.alarms||[],r.reminders||[],r.routines||[],r.saved||[]]);
-    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];S.alarms=r.alarms||[];S.reminders=r.reminders||[];S.routines=r.routines||[];S.saved=r.saved||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
+  const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
+  if(r&&typeof r==='object'){
+   for(const rt of r.tasks||[]){const l=S.tasks.find(t=>t.t===rt.t);if(!l){if(!S.tomb.includes(rt.t)){S.tasks.push({t:rt.t,done:!!rt.done,id:rt.id,due:rt.due,gid:rt.gid});ch=true}}else if(rt.done&&!l.done){l.done=true;ch=true}}
+   for(const [k,v] of Object.entries(r.trackers||{})){const l=S.trackers[k]||(S.trackers[k]={});for(const d of Object.keys(v))if(!l[d]){l[d]=true;ch=true}}
+   if(!dirty&&!S.links.length&&(r.links||[]).length){S.links=r.links;S.names=r.names||S.names;ch=true}
+   if(!dirty)for(const k of ['widgets','alarms','reminders','routines','saved'])if(!(S[k]||[]).length&&(r[k]||[]).length){S[k]=r[k];ch=true}
+   if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
+  if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   const box=await tool('companion_inbox',{});
   if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
-setInterval(syncNow,8000);
+setInterval(syncNow,5000);setTimeout(syncNow,1500);
 
 // ---- alarms + reminders ----
 function beep(){try{const a=beep.c||(beep.c=new AudioContext());const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
@@ -173,7 +178,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  if(a==='pres')return playResult(i);
  if(a==='pman'){S.idx=i;save();playMantra();return}
  if(a==='psav'){const v=S.saved[i];if(v&&ready){yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title}}return}
- if(a==='dtask')S.tasks.splice(i,1);else if(a==='ttask')S.tasks[i].done=!S.tasks[i].done;
+ if(a==='dtask'){(S.tomb=S.tomb||[]).push(S.tasks[i].t);S.tasks.splice(i,1)}else if(a==='ttask')S.tasks[i].done=!S.tasks[i].done;
  else if(a==='dtracker')delete S.trackers[k];else if(a==='tmark'){const v=S.trackers[k];if(v[today()])delete v[today()];else v[today()]=true}
  else if(a==='dwidget')S.widgets.splice(i,1);else if(a==='dalarm')S.alarms.splice(i,1);else if(a==='drem')S.reminders.splice(i,1);
  else if(a==='droutine')S.routines.splice(i,1);else if(a==='dsaved')S.saved.splice(i,1);
@@ -298,7 +303,7 @@ async function handle(c){
  if(m=c.match(/^(?:please )?(?:add|ad|at|and|had|put|create|make|new)(?: a| the| new| my)? (?:tasks?|to ?dos?|reminders?)(?: to| for| called| that| is| as|:)? (.+)/)||c.match(/^(?:add|put) (.+?) (?:to|on|in) (?:my |the )?(?:tasks?|to ?do)(?: list)?$/)||c.match(/^(?:i (?:need|have|got) to|don.?t let me forget to|remember to|note to self) (.+)/)){let t=m[1].replace(/^(to|that) /,'').trim();let due=null;const dm=t.match(/\s*\b(?:by |due |on |for )?(today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: at (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?)?$/);if(dm){const w=parseWhen(dm[0],true);if(w){if(!dm[2])w.setHours(23,59,0,0);due=w.getTime();t=t.slice(0,dm.index).trim()||t}}
   const task={t,done:false,id:Date.now().toString(36)};if(due)task.due=due;S.tasks.push(task);save();render();gTaskAdd(task);return say('Added task: '+t+(due?', due '+new Date(due).toLocaleDateString([], {weekday:'long'}):''))}
  if(m=c.match(/(?:tasks? (?:done|complete|completed|finished)|(?:finish|finished|complete|completed|done with|tick off|check off|mark)(?: the)? tasks?) (.+)/)||c.match(/^(?:mark |tick |check )?(.+?) (?:as )?(?:done|completed)$/)){const q=m[1].replace(/^(?:the )?task /,'').trim();const t=S.tasks.find(t=>!t.done&&(t.t.toLowerCase().includes(q)||q.includes(t.t.toLowerCase())));if(t){t.done=true;save();render();gTaskDone(t);return say('Marked done: '+t.t)}}
- if(m=c.match(/^(?:remove|delete) (?:the )?task (.+)/)){S.tasks=S.tasks.filter(t=>!t.t.toLowerCase().includes(m[1]));save();render();return say('Removed')}
+ if(m=c.match(/^(?:remove|delete) (?:the )?task (.+)/)){(S.tomb=S.tomb||[]).push(...S.tasks.filter(t=>t.t.toLowerCase().includes(m[1])).map(t=>t.t));S.tasks=S.tasks.filter(t=>!t.t.toLowerCase().includes(m[1]));save();render();return say('Removed')}
  if(/clear (done |finished |completed )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
 
  if(/use (the )?cloud listening/.test(c)){S.engine='cloud';save();say('Switching to cloud listening');return setTimeout(()=>location.reload(),2500)}
@@ -323,7 +328,7 @@ async function handle(c){
  if(/(?:how|what) (?:are|is) my (?:streaks?|habits?|trackers?)/.test(c)){const e=Object.entries(S.trackers);return say(e.length?e.map(([k,v])=>k+', '+streak(v)+' days').join('. '):'No trackers yet')}
  if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
  if(/use claude (?:for|as)/.test(c)){S.brain='claude';save();return say('Open questions will go to Claude')}
- if(/use gemini/.test(c)){S.brain='gemini';save();return say('Open questions will go to Gemini')}
+ if(/use (?:gemini|the ai|auto)/.test(c)){S.brain='auto';save();return say('Open questions will be answered hands free by the AI key, and go to Claude only if there is none')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -386,8 +391,9 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
- if(S.brain==='claude'&&!/^(?:use gemini|use claude)/.test(c))return handoffClaude(c);
+ if(S.brain==='claude')return handoffClaude(c);
  if(S.gemini||S.key||S.ai)return askAI(c);
+ if(S.brain==='auto')return handoffClaude(c);
  say('I need the sync key to think for open questions. Paste it in settings once.');
 }
 

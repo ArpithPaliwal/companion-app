@@ -87,3 +87,7 @@ Task phrases are matched tolerantly because speech recognition mishears "add tas
 
 ## Own task table and extras
 Tasks are a local table (`S.tasks [{id,t,done,due?,gid?}]`) that works with no Google account; Google Tasks only mirrors it when connected. Due dates are parsed from "tomorrow / today / on friday (at 5 pm)". Extras: weather (Open-Meteo, keyless, `set city to X`), daily briefing ("good morning"), timers and focus sessions (reminders), dim/night mode (`S.dim`), streak read-out. How to connect Claude: see CONNECT-CLAUDE.md.
+
+## Sync model (merge, not overwrite) and one-tap key setup
+`syncNow` (every 5s): pull `companion_get`, UNION-merge tasks (by title; remote done wins; local deletions are remembered in `S.tomb` so they do not come back) and tracker days, fill empty lists only when nothing is dirty, then push if anything changed, then run the inbox. So a task added by Claude/MCP shows up on the tablet within ~5s and tablet edits are not lost. Top bar shows "Synced hh:mm", "Sync offline" or "add sync key". The key can be set once by opening `https://arpit-companion.netlify.app/#key=<GALAXY_API_KEY>` on the tablet (stored, then removed from the address bar). Verified end to end: REST/MCP `companion_task_add` -> visible on the app; `companion_command` "create counter" -> widget created.
+`S.brain`: 'auto' (default) answers open questions hands free through the Gemini key / bridge, and only hands off to the Claude app if neither is set; 'claude' always hands off.
