@@ -120,3 +120,6 @@ Wake word (Vosk) -> session starts -> any playing YouTube video is PAUSED (`duck
 
 ## Claude hears everything (artifact dictation)
 When the Jarvis artifact is open in Chrome and its dictation is on (tap "Start listening" once; it sends a heartbeat `S.hb` every 15 s), `claudeAlive()` is true: on wake the tablet only pauses media, says "Yes boss" and writes `S.listen={id,ts}`; it does NOT run its own STT (no Vosk commands, no Google). The artifact hears every phrase, answers with Claude + tools and sends `say ...` / tablet commands back; "end session" in the inbox ends the session. Session is extended by each inbox message and synced every 1.5 s while active. If the artifact is not listening (no heartbeat for 60 s) the tablet falls back to Google STT.
+
+## Tap-free cloud mode (current default)
+`S.v3` migration sets engine=cloud: one continuous Chrome SpeechRecognition (en-IN) hears wake word (fuzzy `wakeIn`) and commands; wake -> `startSession`, finals go to `onSessionText`; no Vosk download. The app auto-starts on load after the first "Tap to wake" (`comp_auto`). For fully tap-free launches set Chrome site settings for arpit-companion.netlify.app: Microphone Allow, Sound/Autoplay Allow.

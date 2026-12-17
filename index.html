@@ -440,14 +440,11 @@ async function handle(c){
 
 function listen(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR)return $('status').textContent='Speech recognition not supported here. Use Chrome.';
- rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-IN';
- rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim().toLowerCase();
-  // strict gate: anything without the wake word is dropped here (not shown, stored or processed)
-  if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(t)){$('heard').textContent='Heard: '+t;handle(t);return}
-  const i=t.indexOf(S.wake),awake=Date.now()<awakeUntil;
-  if((i>=0||awake)&&/\b(bye|by|buy|goodbye|good bye)\b/.test(t)&&(i>=0||/^(bye|by|buy|goodbye|good bye)\W*$/.test(t.trim()))){awakeUntil=0;try{speechSynthesis.cancel()}catch(e){}$('status').textContent='Say '+S.wake+' to wake me';return}
-  if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;awakeUntil=Date.now()+40000;if(rest)handle(rest);else $('status').textContent='Listening...'}
-  else if(awake){awakeUntil=Date.now()+40000;$('heard').textContent='Heard: '+t;handle(t)}};
+ rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-IN';rec.maxAlternatives=1;
+ rec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const raw=e.results[k][0].transcript.trim(),l=raw.toLowerCase();if(!l||speaking)continue;
+  if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)/.test(l)){$('heard').textContent='Heard: '+raw;handle(l);continue}
+  if(sessionOn){onSessionText(raw);continue}
+  if(wakeIn(l)){startSession(0,!stripWake(l));onSessionText(raw)}}};
  rec.onerror=()=>{};
  try{rec.start()}catch(e){}
 }
@@ -483,7 +480,7 @@ const claudeAlive=()=>!!(S.key&&!S.offline&&S.stt!=='device'&&S.hb&&Date.now()-S
 function startSession(ms,greet){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
  claudeMode=claudeAlive();if(claudeMode){S.listen={id:Date.now().toString(36),ts:Date.now()};save();setTimeout(syncNow,100)}
  sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';if(greet)say('Yes boss');pump()}
-function pump(){if(claudeMode||(engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
+function pump(){if(claudeMode||engine==='cloud'||(engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
  capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
@@ -512,7 +509,7 @@ async function startDevice(){
  try{model=await Vosk.createModel('vosk/model-en-in.tar.gz')}catch(e){$('status').textContent='Indian English model failed, using the US one...';model=await Vosk.createModel('vosk/model.tar.gz')}
  vctx=new AudioContext();await wireMic();mkRec();engine='device'}
 
-$('go').onclick=async()=>{$('start').style.display='none';
+$('go').onclick=async()=>{try{localStorage.setItem('comp_auto','1')}catch(e){}$('start').style.display='none';
  try{await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){}
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});setInterval(wl,60000);
@@ -520,6 +517,8 @@ $('go').onclick=async()=>{$('start').style.display='none';
  render();renderCal();tick();$('dim').style.opacity=S.dim;getWx();if(S.gon)setTimeout(()=>gConnect(true),1500);
  if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
  else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
+try{if(localStorage.getItem('comp_auto')==='1')setTimeout(()=>$('go').click(),700)}catch(e){}
+if(!S.v3){S.engine='cloud';S.stt='google';S.v3=1;localStorage.setItem('comp',JSON.stringify(S))}
 render();
 new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
