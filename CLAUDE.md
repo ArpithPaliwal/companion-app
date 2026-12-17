@@ -103,3 +103,6 @@ Claude edits anything via MCP tool `companion_apply {ops:[{op,key,...}]}` (queue
 
 ## No AI brain (current)
 Gemini, the Hermes bridge and the AI helper URL were removed (`askAI` is gone). Every answer comes from the app's own data (tasks, alarms, widgets, trackers, routines...) or explicit commands. Unmatched speech says "I did not get that" with a hint. Wikipedia only for "tell me about / who is / wikipedia X". Only "ask Claude ..." hands off to the Claude app.
+
+## Indian English model
+`vosk/model-en-in.tar.gz` (small en-in, ~36 MB, community copy from Hugging Face ytchg/vosk-indian-english, official alphacephei.com host did not resolve here) is loaded first by `startDevice`; if it fails to load the US model `vosk/model.tar.gz` is used. Not verified in a real browser with speech yet. The wake alias list and `FIXES` were tuned for the US model; check "Heard:" output and retune.

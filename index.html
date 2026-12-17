@@ -478,7 +478,7 @@ setInterval(()=>{if(engine==='device'&&vstate==='idle')micCheck()},5000);
 async function startDevice(){
  await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='vosk/vosk.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
  $('status').textContent='Loading on-device wake word (first time takes a minute)...';
- model=await Vosk.createModel('vosk/model.tar.gz');
+ try{model=await Vosk.createModel('vosk/model-en-in.tar.gz')}catch(e){$('status').textContent='Indian English model failed, using the US one...';model=await Vosk.createModel('vosk/model.tar.gz')}
  vctx=new AudioContext();await wireMic();mkRec();engine='device'}
 
 $('go').onclick=async()=>{$('start').style.display='none';
