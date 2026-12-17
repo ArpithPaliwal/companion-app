@@ -86,7 +86,7 @@ details summary{cursor:pointer;color:#83b6ff}
 const $=id=>document.getElementById(id);
 let sessionOn=false,sessionEnd=0,capRun=false,nowPlaying=null,results=[],resIdx=0,ytAsk=false,tab='results',ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
 (()=>{const m=location.hash.match(/key=([^&]+)/);if(m){try{const o=JSON.parse(localStorage.getItem('comp')||'{}');o.key=decodeURIComponent(m[1]);localStorage.setItem('comp',JSON.stringify(o));history.replaceState(null,'',location.pathname)}catch(e){}}})();
-const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],brain:'auto',dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+const S=Object.assign({stt:'google',engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],brain:'auto',dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -446,14 +446,14 @@ function wakeIn(t){return wakePos(t)>=0}
 function stripWake(t){const p=wakePos(t);if(p<0)return t.trim();const ws=norm(t).split(' ');return ws.slice(p).join(' ').replace(/^(please|pls)\s+/,'').trim()}
 function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
- vrec.on('partialresult',m=>{const t=m.result.partial;if(t&&sessionOn&&pend){clearTimeout(pendT);pendT=setTimeout(flushPend,1500);sessionEnd=Date.now()+40000}if(!t||speaking||sessionOn)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();startSession()}});
+ vrec.on('partialresult',m=>{const t=m.result.partial;if(t&&sessionOn&&pend){clearTimeout(pendT);pendT=setTimeout(flushPend,1500);sessionEnd=Date.now()+40000}if(!t||speaking||sessionOn)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();startSession(0,true)}});
  vrec.on('result',m=>{const t=(m.result.text||'').trim();if(!t||speaking)return;
   if(sessionOn){if(S.stt!=='google')onSessionText(t);return}
-  if(wakeIn(t)){lastWake=Date.now();startSession();onSessionText(t)}})}
+  if(wakeIn(t)){lastWake=Date.now();startSession(0,!stripWake(t.toLowerCase()));onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
 function duck(on){if(!ready)return;try{yt.setVolume(on?Math.min(S.vol,12):S.vol)}catch(e){}}
-function startSession(ms){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
- sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';pump()}
+function startSession(ms,greet){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
+ sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';if(greet)say('Yes boss');pump()}
 function pump(){if((engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
