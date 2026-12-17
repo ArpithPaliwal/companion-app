@@ -228,10 +228,10 @@ async function quote(){if(S.offline)return 'I am in offline mode. Say go online 
 const plain=x=>x.replace(/[#*_`>\[\]]/g,'').replace(/\s+/g,' ').trim();
 
 // ---- listening tolerance: repair common mishearings, snap near-words to known command words ----
-const FIXES=[[/\b(?:taxes|tax|desks?|tasked|task's|tasks'|tusk|tusks|task is)\b/g,'tasks'],[/\b(?:ad|had|ed|aid)\s+(?:tasks?|tax|desk|tusk)\b/g,'add task'],[/\b(?:you ?tube|utube|you too|u tube|youtub)\b/g,'youtube'],[/\b(?:whether|wether|weathers)\b/g,'weather'],[/\b(?:column|volum|volumes)\b/g,'volume'],[/\b(?:a lot|alarmed|alum|alarum)\b/g,'alarm'],[/\b(?:plea|lay)\b/g,'play'],[/\b(?:to do|todo|to dos|todos)\b/g,'todo'],[/\b(?:time is it)\b/g,'time'],[/\bcounter's\b/g,'counter'],[/\b(?:reminder's|remainder)\b/g,'reminder'],[/\b(?:rootine|routing)\b/g,'routine']];
+const FIXES=[[/\b(?:taxes|tax|taks|taska|taskk|desks?|tasked|task's|tasks'|tusk|tusks|task is)\b/g,'tasks'],[/\b(?:ad|had|ed|aid)\s+(?:tasks?|tax|desk|tusk)\b/g,'add task'],[/\b(?:you ?tube|utube|you too|u tube|youtub)\b/g,'youtube'],[/\b(?:whether|wether|weathers)\b/g,'weather'],[/\b(?:column|volum|volumes)\b/g,'volume'],[/\b(?:a lot|alarmed|alum|alarum)\b/g,'alarm'],[/\b(?:plea|lay)\b/g,'play'],[/\b(?:to do|todo|to dos|todos)\b/g,'todo'],[/\b(?:time is it)\b/g,'time'],[/\bcounter's\b/g,'counter'],[/\b(?:reminder's|remainder)\b/g,'reminder'],[/\b(?:rootine|routing)\b/g,'routine']];
 const VOCAB=['task','tasks','alarm','alarms','weather','time','date','play','stop','pause','volume','youtube','routine','widget','counter','timer','calendar','reminder','tracker','mantra','louder','softer','battery','briefing','morning','add','remove','delete','clear','read','list','show','next','save','create','rename','search','open','set'];
 function fixHeard(c){for(const [r,t] of FIXES)c=c.replace(r,t);return c}
-function snapWords(c){return c.split(' ').map(w=>{if(w.length<4||VOCAB.includes(w))return w;let best=null,bd=9;for(const v of VOCAB){if(Math.abs(v.length-w.length)>2)continue;const d=lev(w,v);if(d<bd){bd=d;best=v}}return best&&bd<=(w.length>=7?2:1)?best:w}).join(' ')}
+function snapWords(c){return c.split(' ').map(w=>{if(w.length<5||VOCAB.includes(w))return w;let best=null,bd=9;for(const v of VOCAB){if(Math.abs(v.length-w.length)>2)continue;const d=lev(w,v);if(d<bd){bd=d;best=v}}return best&&bd<=(w.length>=7?2:1)?best:w}).join(' ')}
 let pend='',pendT=null;
 function flushPend(){const x=pend.trim();pend='';clearTimeout(pendT);if(x)handle(x)}
 
