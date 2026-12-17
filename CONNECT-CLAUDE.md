@@ -33,7 +33,7 @@ Tablet app > Settings > Sync key = the same GALAXY_API_KEY. The tablet pulls cha
 ## Jarvis -> Claude on the tablet (Companion-only)
 Use THIS URL for the connector in the Claude app on the tablet. It exposes only the 5 tablet tools (no notes, no Atlas, nothing else):
 https://learning-galaxy-arpit.netlify.app/api/mcp-companion?key=YOUR_GALAXY_API_KEY
-Tools: companion_get, companion_task_add, companion_task_done, companion_tracker_mark, companion_command.
+Tools: companion_get, companion_task_add, companion_task_done, companion_tracker_mark, companion_command, companion_apply (edit/remove/replace anything).
 In the tablet's Claude app: Settings > Connectors > add it as "Companion", and switch off every other connector for these chats (or make a Claude Project called "Companion" whose instructions are the text below and keep only this connector enabled).
 
 Project instructions (paste):

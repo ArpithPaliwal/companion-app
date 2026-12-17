@@ -126,12 +126,33 @@ async function syncNow(){if(syncing)return;if(!S.key){$('sync').textContent='⚠
    if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
   if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   const box=await tool('companion_inbox',{});
-  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
+  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
 setInterval(syncNow,5000);setTimeout(syncNow,1500);
+
+// ---- direct edits from Claude (companion_apply) ----
+function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
+ const LISTS={tasks:'t',alarms:'label',reminders:'label',routines:'name',widgets:'title',saved:'title',links:null};
+ const sc={wake:v=>String(v).toLowerCase().trim(),ntime:String,vol:v=>Math.max(0,Math.min(100,+v||0))};
+ const nm=(x,k)=>String(k?x[k]:x).toLowerCase();
+ for(const o of ops){try{const k=o.key;
+  if(k==='trackers'){S.trackers=S.trackers||{};
+   if(o.op==='add'&&o.item){const n=String(o.item.name||o.item).toLowerCase();(S.trackers[n]=S.trackers[n]||{})[o.item.date||today()]=true}
+   else if(o.op==='remove'&&o.match){for(const n of Object.keys(S.trackers))if(n.includes(String(o.match).toLowerCase()))delete S.trackers[n]}
+   else if(o.op==='set'&&o.value&&typeof o.value==='object')S.trackers=o.value;continue}
+  if(k in sc){if(o.op==='set'){S[k]=sc[k](o.value);if(k==='vol'&&yt&&yt.setVolume)try{yt.setVolume(S.vol)}catch(e){}}continue}
+  if(!(k in LISTS))continue;const f=LISTS[k];S[k]=S[k]||[];
+  const hit=x=>nm(x,f).includes(String(o.match||' ').toLowerCase());
+  if(o.op==='set'&&Array.isArray(o.value)){S[k]=o.value;if(k==='tasks')S.tomb=S.tomb||[]}
+  else if(o.op==='add'&&o.item!=null){const it=o.item;if(k==='tasks'){const t=typeof it==='string'?{t:it}:it;if(!S.tasks.some(x=>x.t===t.t))S.tasks.push({done:false,id:Date.now()+Math.random(),...t});S.tomb=(S.tomb||[]).filter(x=>x!==t.t)}else S[k].push(it)}
+  else if(o.op==='remove'){const gone=S[k].filter(hit);if(k==='tasks')S.tomb=(S.tomb||[]).concat(gone.map(x=>x.t));S[k]=S[k].filter(x=>!hit(x))}
+  else if(o.op==='update'&&o.changes){S[k].filter(hit).forEach(x=>Object.assign(x,o.changes))}
+ }catch(e){}}
+ save();render();if(typeof alarmCheck==='function')try{alarmCheck()}catch(e){}}
+
 
 // ---- alarms + reminders ----
 function beep(){try{const a=beep.c||(beep.c=new AudioContext());const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35)}catch(e){}}
