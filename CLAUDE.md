@@ -123,3 +123,6 @@ When the Jarvis artifact is open in Chrome and its dictation is on (tap "Start l
 
 ## Tap-free cloud mode (current default)
 `S.v3` migration sets engine=cloud: one continuous Chrome SpeechRecognition (en-IN) hears wake word (fuzzy `wakeIn`) and commands; wake -> `startSession`, finals go to `onSessionText`; no Vosk download. The app auto-starts on load after the first "Tap to wake" (`comp_auto`). For fully tap-free launches set Chrome site settings for arpit-companion.netlify.app: Microphone Allow, Sound/Autoplay Allow.
+
+## Claude-only control (current)
+The tablet no longer listens: no mic, no wake word, no STT. The user talks to the Claude app (voice) which has the Galaxy/Companion connector and controls this page with `companion_command` (same text as spoken commands: watch X, play X, full screen, exit full screen, pause, resume, stop, next, volume 30, set alarm for 6 30 am, add task X, say <text>) and `companion_apply` / task tools. Sync polls every 2 s. Keep Chrome open, screen on, Sound allowed, so autoplay works.

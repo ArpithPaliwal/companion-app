@@ -133,7 +133,7 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
-setInterval(syncNow,5000);setInterval(()=>{if(sessionOn)syncNow()},1500);setTimeout(syncNow,1500);
+setInterval(syncNow,2000);setInterval(()=>{if(sessionOn)syncNow()},1500);setTimeout(syncNow,1500);
 setInterval(()=>{if(S.ask&&Date.now()-S.ask.ts>120000){S.ask=null;save();say('Claude did not answer')}},5000);
 
 // ---- direct edits from Claude (companion_apply) ----
@@ -422,6 +422,8 @@ async function handle(c){
  if(/^(thanks|thank you)/.test(c))return say('Anytime');
  if(/all night/.test(c)){allNight=true;playMantra();return say('Playing all night.')}
  if(/play.*(mantra|music)|start.*mantra/.test(c)){playMantra();return say('Playing')}
+ if(/^(resume|continue|unpause|play)$/.test(c)){try{yt.playVideo()}catch(e){}return say('Resuming')}
+ if(/^pause( video| music)?$/.test(c)){try{yt.pauseVideo()}catch(e){}return say('Paused')}
  if(/^(next|another)/.test(c)){playMantra(true);return}
  if(/^(stop|pause|quiet)/.test(c)){stopMantra();return say('Stopped')}
  if(m=c.match(/volume (?:to )?(\d+)/)){setVol(+m[1]);return say('Volume '+S.vol)}
@@ -434,7 +436,6 @@ async function handle(c){
  if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
  if(!snapped){const sn=snapWords(c);if(sn!==c){const r=new String(sn);r.__snapped=1;return handle(r)}}
  const open=S.tasks.filter(t=>!t.done).length;$('info').textContent='I did not understand: "'+c+'"\n\nTry: what are my tasks, add task X, play X, set alarm for 6 30 am, what is the weather, create counter X, run routine X, volume 30, bye.';
- if(S.key&&!S.offline&&S.askMode!=='app')return handoffClaude(c);
  say('Sorry, I did not get that. You have '+open+' open task'+(open===1?'':'s')+'. Try asking about your tasks, alarms, widgets, or say play and a song name.');
 }
 
@@ -510,13 +511,11 @@ async function startDevice(){
  vctx=new AudioContext();await wireMic();mkRec();engine='device'}
 
 $('go').onclick=async()=>{try{localStorage.setItem('comp_auto','1')}catch(e){}$('start').style.display='none';
- try{await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){}
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});setInterval(wl,60000);
  try{document.documentElement.requestFullscreen()}catch(e){}
  render();renderCal();tick();$('dim').style.opacity=S.dim;getWx();if(S.gon)setTimeout(()=>gConnect(true),1500);
- if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
- else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
+ $('status').textContent='Controlled by Claude. Nothing listens on this tablet.';say('Ready. Claude controls me.')};
 try{if(localStorage.getItem('comp_auto')==='1')setTimeout(()=>$('go').click(),700)}catch(e){}
 if(!S.v3){S.engine='cloud';S.stt='google';S.v3=1;localStorage.setItem('comp',JSON.stringify(S))}
 render();
