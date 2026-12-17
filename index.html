@@ -71,11 +71,9 @@ details summary{cursor:pointer;color:#83b6ff}
   <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0;line-height:1.5">"good morning" (daily briefing) · "what's the weather" · "set city to Hyderabad" · "set a timer for 10 minutes" · "focus 25 minutes" · "dim the screen" · "how are my streaks" · "Jarvis, search YouTube for om namah shivaya" · "save this" · "add this to mantra list" · "play saved ..." · "create routine night at 9 pm" · "add step play mantra to routine night" · "set alarm for 6 30 am" · "remind me in 10 minutes to stretch" · "create counter water" · "add milk to groceries" · "volume 40" · "sleep timer 30 minutes" · "bye Jarvis" to end</div></div>
   <div class="card"><details><summary>Settings (everything can be done by voice)</summary>
    Wake word <input id="wake">
-   Gemini API key (free, from aistudio.google.com/apikey)<input id="gem" type="password">
    Sync key (Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
    Google OAuth client ID (for Calendar and Tasks)<input id="gcid"><button id="gbtn" type="button">Connect Google</button> <span id="gstate" style="font-size:12px;color:#86a8e8"></span>
    Night prompt time <input id="ntime" type="time">
-   AI helper URL (optional)<input id="ai">
    Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
    <button id="save">Save</button>
    <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Hey Buddy, Guru, Hey Hermes</div>
@@ -191,7 +189,7 @@ function render(){
  $('saved').innerHTML=S.saved.map((v,i)=>`<div class="row"><span>⭐ ${v.title}</span><span><button class="go" data-act="psav" data-i="${i}">▶</button> ${X('dsaved',i)}</span></div>`).join('')||'<small>Nothing saved. Say "save this" while a video plays.</small>';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+tab));
- $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('gem').value=S.gemini||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
+ $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('links').value=S.links.join('\n');
 }
 function showTab(t){tab=t;render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,k=b.dataset.k;
@@ -207,7 +205,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  save();render()});
 $('gbtn').onclick=()=>{S.gcid=$('gcid').value.trim();save();gConnect(false)};
 renderCal&&0;
-$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gcid=$('gcid').value.trim();S.gemini=$('gem').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gcid=$('gcid').value.trim();dirty=true;S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
 function initYT(){if(yt)return;yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true);if(e.data===1){try{const v=yt.getVideoData();if(v&&v.video_id){nowPlaying={id:v.video_id,title:v.title||''};$('nowp').textContent='▶ '+(v.title||'')}}catch(_){}}}}})}
@@ -228,19 +226,6 @@ async function quote(){if(S.offline)return 'I am in offline mode. Say go online 
 // ---- AI brain: questions go through Galaxy -> Hermes bridge on the PC (uses your Claude subscription, no API key) ----
 
 const plain=x=>x.replace(/[#*_`>\[\]]/g,'').replace(/\s+/g,' ').trim();
-async function askAI(q){const insess=sessionOn,sayX=t=>{if(insess&&!sessionOn){$('info').textContent+=' | '+t;return}say(t)};if(S.offline)return say('I am in offline mode. Say go online for open questions.');thinking=true;awakeUntil=Date.now()+60000;$('status').textContent='Thinking...';$('info').textContent='You: '+q+'\n\nThinking...';
- try{
-  if(S.gemini){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(S.gemini),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:'You are the voice of a wall-mounted tablet assistant for Arpit. Answer in at most three short spoken sentences, plain text, no markdown or lists.'}]},contents:[{role:'user',parts:[{text:q}]}]})});
-   const j=await r.json();const a=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(' '))||(j.error&&j.error.message)||'No answer.';$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return sayX(plain(a).slice(0,500))}
-  if(S.ai&&!S.key){const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return sayX(plain(a))}
-  const {id}=await tool('companion_ask',{prompt:q});
-  for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const a=await tool('companion_answer',{id});
-   if(a.status==='done'){const txt=a.reply||'I have no answer.';$('info').textContent='You: '+q+'\n\n'+txt;thinking=false;awakeUntil=0;return sayX(plain(txt).slice(0,500))}
-   if(a.status==='error'){break}
-   if(a.waiting&&i>3){thinking=false;awakeUntil=0;return sayX('My brain on the PC is offline right now.')}}
-  thinking=false;awakeUntil=0;say('That took too long. Try again in a moment.')
- }catch(e){thinking=false;awakeUntil=0;sayX('I could not reach my brain.')}}
-
 // ---- YouTube search / save / routines ----
 async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
  try{const r=await fetch('https://api.piped.private.coffee/search?q='+encodeURIComponent(q)+'&filter=videos');const j=await r.json();
@@ -351,7 +336,6 @@ async function handle(c){
  if(/(?:go|switch|work) offline|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
  if(/(?:go|switch|come) online|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
  if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
- if(/use (?:gemini|the ai|auto)/.test(c)){S.brain='auto';save();return say('Open questions will be answered hands free by the AI key, and go to Claude only if there is none')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -412,11 +396,11 @@ async function handle(c){
  if(/softer|quieter|lower|volume down|decrease/.test(c)){setVol(S.vol-15);return say('Volume '+S.vol)}
  if(m=c.match(/(?:sleep timer|stop (?:after|in)|timer) (?:for )?(\d+) ?(minute|hour|min)/)){const ms=+m[1]*(m[2][0]==='h'?3600000:60000);clearTimeout(sleepT);sleepT=setTimeout(fadeStop,ms);return say('Mantra will fade out in '+m[1]+' '+m[2]+'s')}
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
- if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
+ if(m=c.match(/(?:tell me about|who is|wikipedia) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
  if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
- if(S.gemini||S.key||S.ai)return askAI(c);
- say('I did not get that. For open questions add a sync key or Gemini key in settings.');
+ const open=S.tasks.filter(t=>!t.done).length;$('info').textContent='I did not understand: "'+c+'"\n\nTry: what are my tasks, add task X, play X, set alarm for 6 30 am, what is the weather, create counter X, run routine X, volume 30, bye.';
+ say('Sorry, I did not get that. You have '+open+' open task'+(open===1?'':'s')+'. Try asking about your tasks, alarms, widgets, or say play and a song name.');
 }
 
 function listen(){

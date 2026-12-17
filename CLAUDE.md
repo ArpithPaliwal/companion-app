@@ -100,3 +100,6 @@ Claude edits anything via MCP tool `companion_apply {ops:[{op,key,...}]}` (queue
 - On-device engine: ONE always-on Vosk recognizer. Partial wake result starts the session; final results during a session go to `onSessionText` (no cloud SpeechRecognition any more in device mode, so audio never leaves the tablet).
 - End a session by saying bye / goodbye / good night / see you / stop listening / that's all (no wake word needed). Ending is silent (TTS cancelled, no "Goodbye"); late AI answers after the session ended are shown, not spoken.
 - `S.offline`: voice "go offline" / "go online". Offline blocks sync (so Claude control pauses), Gemini/bridge, Wikipedia, quotes, weather. YouTube still works.
+
+## No AI brain (current)
+Gemini, the Hermes bridge and the AI helper URL were removed (`askAI` is gone). Every answer comes from the app's own data (tasks, alarms, widgets, trackers, routines...) or explicit commands. Unmatched speech says "I did not get that" with a hint. Wikipedia only for "tell me about / who is / wikipedia X". Only "ask Claude ..." hands off to the Claude app.
