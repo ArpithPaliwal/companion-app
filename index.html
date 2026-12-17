@@ -116,7 +116,7 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){if(S.offline)throw new Error('offline');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null}}
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null,listen:S.listen||null,hb:S.hb||null}}
 async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='Offline mode';return}if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
  try{
   const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
@@ -128,18 +128,18 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
    if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
   if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   const box=await tool('companion_inbox',{});
-  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
+  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(sessionOn)sessionEnd=Date.now()+40000;if(/^end session$/i.test(t)){endSession('bye')}else if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
-setInterval(syncNow,5000);setTimeout(syncNow,1500);
+setInterval(syncNow,5000);setInterval(()=>{if(sessionOn)syncNow()},1500);setTimeout(syncNow,1500);
 setInterval(()=>{if(S.ask&&Date.now()-S.ask.ts>120000){S.ask=null;save();say('Claude did not answer')}},5000);
 
 // ---- direct edits from Claude (companion_apply) ----
 function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
  const LISTS={tasks:'t',alarms:'label',reminders:'label',routines:'name',widgets:'title',saved:'title',links:null};
- const sc={wake:v=>String(v).toLowerCase().trim(),ntime:String,vol:v=>Math.max(0,Math.min(100,+v||0))};
+ const sc={hb:v=>+v||0,wake:v=>String(v).toLowerCase().trim(),ntime:String,vol:v=>Math.max(0,Math.min(100,+v||0))};
  const nm=(x,k)=>String(k?x[k]:x).toLowerCase();
  for(const o of ops){try{const k=o.key;
   if(k==='trackers'){S.trackers=S.trackers||{};
@@ -470,7 +470,7 @@ function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
  vrec.on('partialresult',m=>{const t=m.result.partial;if(t&&sessionOn&&pend){clearTimeout(pendT);pendT=setTimeout(flushPend,1500);sessionEnd=Date.now()+40000}if(!t||speaking||sessionOn)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();startSession(0,true)}});
  vrec.on('result',m=>{const t=(m.result.text||'').trim();if(!t||speaking)return;
-  if(sessionOn){if(S.stt!=='google')onSessionText(t);return}
+  if(sessionOn){if(!claudeMode&&S.stt!=='google')onSessionText(t);return}
   if(wakeIn(t)){lastWake=Date.now();startSession(0,!stripWake(t.toLowerCase()));onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
 let ytWas=null;
@@ -478,9 +478,12 @@ function duck(on){if(!ready)return;try{
  if(on){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const playing=yt.getPlayerState&&yt.getPlayerState()===1;ytWas=playing?{id:vid}:null;if(playing)yt.pauseVideo()}
  else{yt.setVolume(S.vol);if(ytWas){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const st=yt.getPlayerState&&yt.getPlayerState();if(vid===ytWas.id&&st!==1&&st!==3)yt.playVideo();ytWas=null}}
 }catch(e){}}
+let claudeMode=false;
+const claudeAlive=()=>!!(S.key&&!S.offline&&S.stt!=='device'&&S.hb&&Date.now()-S.hb<60000);
 function startSession(ms,greet){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
+ claudeMode=claudeAlive();if(claudeMode){S.listen={id:Date.now().toString(36),ts:Date.now()};save();setTimeout(syncNow,100)}
  sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';if(greet)say('Yes boss');pump()}
-function pump(){if((engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
+function pump(){if(claudeMode||(engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
  capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
@@ -493,7 +496,7 @@ function isBye(l){const n=norm(l),ws=n.split(' ').filter(Boolean);if(!ws.length)
 function onSessionText(t){const l=t.toLowerCase();$('heard').textContent='Heard: '+t;
  if(isBye(l))return endSession('bye');
  sessionEnd=Date.now()+40000;const cmd=stripWake(l);if(!cmd){$('status').textContent='Listening...';return}pend=(pend+' '+cmd).trim();clearTimeout(pendT);pendT=setTimeout(flushPend,1100)}
-function endSession(msg){if(!sessionOn)return;sessionOn=false;pend='';clearTimeout(pendT);try{speechSynthesis.cancel()}catch(e){}speaking=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
+function endSession(msg){if(!sessionOn)return;sessionOn=false;if(S.listen){S.listen=null;save();setTimeout(syncNow,100)}claudeMode=false;pend='';clearTimeout(pendT);try{speechSynthesis.cancel()}catch(e){}speaking=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
  setTimeout(()=>{vstate='idle';if(engine==='device'){mkRec();micCheck()}},700);$('status').textContent='Say '+S.wake+' to wake me'}
 setInterval(()=>{if(!sessionOn)return;const left=sessionEnd-Date.now();if(left<=0&&!S.ask)return endSession('timeout');if(left<=0)return;$('timer').textContent='LISTENING · '+Math.ceil(left/1000)+'s · say "bye '+S.wake+'" to stop';if(!capRun&&!speaking)pump()},500);
 async function wireMic(){try{vproc&&vproc.disconnect();vsrc&&vsrc.disconnect()}catch(e){}
