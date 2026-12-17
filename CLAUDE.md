@@ -111,3 +111,6 @@ Update: Google listening (S.stt='google') is the default; the wake word answers 
 
 ## Ask Claude route
 `handoffClaude(q)` writes `S.ask={id,q,ts}`, which is pushed in `cloudState()`. The Jarvis artifact (a Claude page on the same tablet) polls `companion_get`, answers with Claude, and sends `companion_command` 'say ...'. The tablet clears `S.ask` when a say arrives, or after 120 s. Fallback to the Claude app when there is no sync key, offline mode is on, or `S.askMode==='app'`.
+
+## Full screen video
+Voice: "full screen" / "theater mode" / "make it bigger" (CSS theater mode on #player plus best-effort real fullscreen); "exit full screen" / "small screen" or the X button to leave; "watch <name>" = search, play, go full screen. Limit: a web app cannot run with the screen off or in the background; keep it in the foreground (split view or pop-up).

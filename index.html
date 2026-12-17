@@ -25,6 +25,10 @@ h2{margin:0 0 8px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;c
 #widgets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:32vh;overflow:auto;width:100%}
 #lcol,#rcol{display:flex;flex-direction:column;gap:12px;min-height:0}#lcol{grid-column:1;grid-row:2}#rcol{grid-column:3;grid-row:2}
 #bottom{grid-column:1/4;grid-row:3;display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
+body.vfull #player{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-height:none!important;border-radius:0!important;z-index:60!important;aspect-ratio:auto!important}
+.vfull-anc{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;transform:none!important;animation:none!important;contain:none!important;overflow:visible!important}
+#vclose{display:none;position:fixed;top:10px;right:12px;z-index:70;font-size:20px;padding:6px 14px;border-radius:999px;border:1px solid #5ab0ff;background:rgba(5,15,40,.7);color:#cfe6ff}
+body.vfull #vclose{display:block}
 #player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 22px rgba(60,130,255,.3)}
 #nowp{margin-top:6px;color:#86a8e8;font-size:13px;min-height:18px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(130,180,255,.14);font-size:15px}
@@ -63,7 +67,7 @@ details summary{cursor:pointer;color:#83b6ff}
  </div>
  <div id="center"><div id="widgets"></div><div id="status">Idle</div><div id="heard"></div><div id="timer"></div></div>
  <div id="rcol">
-  <div class="card"><h2>Now playing</h2><div id="player"></div><div id="nowp"></div></div>
+  <div class="card"><h2>Now playing</h2><div id="player"></div><button id="vclose" type="button">✕ Exit full screen</button><div id="nowp"></div></div>
   <div class="card" style="flex:1"><div class="tabs"><button data-act="tab" data-v="results" class="on">YouTube</button><button data-act="tab" data-v="mantras">Mantras</button><button data-act="tab" data-v="saved">Saved</button><button data-act="tab" data-v="ai">AI</button></div>
    <div class="pane on" id="pane-results"><div id="results"></div></div><div class="pane" id="pane-mantras"><div id="mantras"></div></div><div class="pane" id="pane-saved"><div id="saved"></div></div><div class="pane" id="pane-ai"><div id="info">Ask me anything: say my wake word, then your question.</div></div></div>
  </div>
@@ -215,7 +219,7 @@ function playMantra(next){ if(!S.links.length)return say('Add a mantra link in s
  S.idx=next?(S.idx+1)%S.links.length:S.idx%S.links.length; save();
  const p=parse(S.links[S.idx]); if(p.list)yt.loadPlaylist({list:p.list,listType:'playlist'}); else if(p.vid)yt.loadVideoById(p.vid); else return say('That link did not look like YouTube.');
  yt.setVolume(S.vol); $('nowp').textContent='Playing mantra '+(S.idx+1)+' of '+S.links.length+(allNight?' (all night)':'');}
-function stopMantra(){allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
+function stopMantra(){vFull(false);allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
 function setVol(v){S.vol=Math.max(0,Math.min(100,v));save();ready&&yt.setVolume(S.vol);}
 function fadeStop(){let v=S.vol;const i=setInterval(()=>{v-=3;if(v<=0){clearInterval(i);stopMantra();ready&&yt.setVolume(S.vol);say('Mantra ended. Good night.')}else yt.setVolume(v)},500)}
 
@@ -235,6 +239,15 @@ function fixHeard(c){for(const [r,t] of FIXES)c=c.replace(r,t);return c}
 function snapWords(c){return c.split(' ').map(w=>{if(w.length<5||VOCAB.includes(w))return w;let best=null,bd=9;for(const v of VOCAB){if(Math.abs(v.length-w.length)>2)continue;const d=lev(w,v);if(d<bd){bd=d;best=v}}return best&&bd<=(w.length>=7?2:1)?best:w}).join(' ')}
 let pend='',pendT=null;
 function flushPend(){const x=pend.trim();pend='';clearTimeout(pendT);if(x)handle(x)}
+
+// ---- full screen video by voice (CSS theater mode, works without a tap) ----
+function vFull(on){const pl=document.getElementById('player');if(!pl)return;
+ if(on){if(!nowPlaying&&!(ready&&yt&&yt.getPlayerState&&yt.getPlayerState()===1))return say('Nothing is playing');
+  document.body.classList.add('vfull');for(let e=pl.parentElement;e&&e!==document.body;e=e.parentElement)e.classList.add('vfull-anc');
+  try{const r=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}
+  $('status').textContent='Full screen. Say exit full screen.'}
+ else{document.body.classList.remove('vfull');document.querySelectorAll('.vfull-anc').forEach(e=>e.classList.remove('vfull-anc'))}}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='vclose')vFull(false)});
 
 // ---- YouTube search / save / routines ----
 async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
@@ -353,6 +366,9 @@ async function handle(c){
  if(/(?:go|switch|work) offline|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
  if(/(?:go|switch|come) online|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
  if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
+ if(/(?:exit|leave|close|end|quit|minimi[sz]e|shrink).*(?:full ?screen|theat(?:er|re)|video)|(?:small|normal|windowed|original) (?:screen|size|mode)|^(?:exit|minimi[sz]e)$/.test(c)){vFull(false);return say('Okay')}
+ if(/(?:full ?screen|theat(?:er|re) mode|maximi[sz]e|full size|make it (?:big|bigger|large)|expand)/.test(c)){return vFull(true)}
+ if(m=c.match(/^(?:watch|open video of) (.+)/)){await searchYT(m[1]);setTimeout(()=>vFull(true),3500);return}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
