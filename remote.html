@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02040d">
+<link rel="manifest" href="remote.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Companion Remote</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{color:#e3edff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1000px 700px at 50% 20%,#0b2f8a 0%,#071a4a 45%,#02040d 100%);display:flex;flex-direction:column;overflow:auto}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+h1{margin:0;font-size:15px;letter-spacing:.3em;color:#83b6ff;font-weight:700;text-transform:uppercase}
+#conn{font-size:13px;color:#86a8e8}
+#hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 18px 4px;text-align:center}
+#orb{width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#f0fbff,#7dd3fc 24%,#2563eb 64%,#06235a);box-shadow:0 0 40px #38bdf8aa,0 0 100px #0ea5e955;transition:transform .2s}
+#orb.on{animation:br 2.4s ease-in-out infinite}
+#orb.off{filter:grayscale(1) brightness(.5);box-shadow:none}
+#orb.send{animation:pu .5s ease-out}
+@keyframes br{50%{transform:scale(1.08)}}
+@keyframes pu{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+#state{font-size:20px;color:#a6ecff;min-height:26px}
+#heard{font-size:22px;min-height:30px;color:#fff;max-width:90vw;overflow-wrap:anywhere}
+#sent{font-size:14px;color:#7fa3e6;min-height:20px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;padding:12px 14px 20px}
+.card{background:linear-gradient(160deg,rgba(40,90,210,.26),rgba(12,30,90,.34));border:1px solid rgba(130,180,255,.3);border-radius:18px;padding:12px 14px}
+h2{margin:0 0 8px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#83b6ff;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+button,input{font:inherit;color:#e3edff;background:rgba(35,70,170,.5);border:1px solid rgba(130,180,255,.4);border-radius:12px;padding:12px 10px;font-size:15px}
+button:active{background:#2f6bff}
+input{width:100%}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
+.item{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid rgba(130,180,255,.14);font-size:16px}
+.item .b{width:24px;height:24px;border:2px solid #5ab0ff;border-radius:7px;display:grid;place-items:center;flex:none}
+.item.done{opacity:.5;text-decoration:line-through}
+.item small{margin-left:auto;color:#86a8e8}
+.empty{color:#86a8e8;font-size:14px}
+#tap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:rgba(2,4,13,.88);z-index:9;font-size:24px;text-align:center;padding:20px}
+#tap button{font-size:22px;padding:16px 40px;border-radius:999px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
+#msg{color:#ffb4bd;font-size:14px;padding:0 18px;min-height:18px;text-align:center}
+</style></head><body>
+<div id="tap"><div id="taptxt">Tap once to allow the microphone</div><button id="tapbtn">Start listening</button></div>
+<header><h1>Companion Remote</h1><span id="conn">connecting…</span></header>
+<div id="hero">
+ <div id="orb" class="off"></div>
+ <div id="state">Starting…</div>
+ <div id="heard"></div>
+ <div id="sent"></div>
+ <div id="msg"></div>
+ <button id="mic" type="button">Mute</button>
+</div>
+<main>
+ <section class="card"><h2>Player</h2><div class="grid" id="quick"></div></section>
+ <section class="card"><h2>Say or type a command</h2>
+  <div class="row"><input id="cmd" placeholder="e.g. watch om namah shivaya" autocomplete="off"><button id="send" type="button">Send</button></div></section>
+ <section class="card"><h2>Tasks <small id="tcount" style="letter-spacing:0;color:#86a8e8"></small></h2><div id="tasks" class="empty">loading…</div>
+  <div class="row"><input id="newtask" placeholder="New task" autocomplete="off"><button id="addtask" type="button">Add</button></div></section>
+ <section class="card"><h2>Habits</h2><div id="habits" class="empty">loading…</div>
+  <div class="row"><input id="newhabit" placeholder="New habit" autocomplete="off"><button id="addhabit" type="button">Add</button></div></section>
+</main>
+<script>
+const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
+const $=i=>document.getElementById(i);
+// key: #key=... in the address, else the one saved by the Companion app on this site
+let KEY=localStorage.getItem('rkey')||'';
+(function(){const m=location.hash.match(/key=([^&]+)/);if(m){KEY=decodeURIComponent(m[1]);localStorage.setItem('rkey',KEY);history.replaceState(null,'',location.pathname)}
+ if(!KEY){try{KEY=(JSON.parse(localStorage.getItem('comp')||'{}').key)||''}catch(e){}}})();
+async function tool(n,a){if(!KEY)throw new Error('no key');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+KEY,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
+const today=()=>new Date().toLocaleDateString('en-CA');
+function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
+
+// ---- send a command to the Companion app (MCP tool companion_command) ----
+let lastSend='';
+async function send(text){text=String(text||'').trim();if(!text)return;
+ $('orb').classList.remove('send');void $('orb').offsetWidth;$('orb').classList.add('send');
+ try{await tool('companion_command',{text});$('sent').textContent='Sent: '+text;$('msg').textContent='';lastSend=text}
+ catch(e){$('sent').textContent='';$('msg').textContent=KEY?'Could not send ('+e.message+')':'Add your sync key: open this page once as remote.html#key=YOUR_KEY'}}
+const QUICK=[['▶ Resume','resume'],['⏸ Pause','pause'],['⏹ Stop','stop'],['⏭ Next','next'],['⛶ Full screen','full screen'],['⤓ Exit full','exit full screen'],['🔉 Vol −','softer'],['🔊 Vol +','louder'],['🕉 Mantra','play mantra'],['💤 Sleep 20m','sleep timer 20 minutes'],['🌤 Weather','what is the weather'],['🗣 Briefing','good morning']];
+$('quick').innerHTML=QUICK.map(([l,c])=>'<button data-c="'+c+'">'+l+'</button>').join('');
+$('quick').onclick=e=>{const b=e.target.closest('button[data-c]');if(b)send(b.dataset.c)};
+$('send').onclick=()=>{send($('cmd').value);$('cmd').value=''};
+$('cmd').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
+
+// ---- tasks and habits (MCP tools companion_get / task_add / task_done / tracker_mark) ----
+async function load(){try{const s=await tool('companion_get',{});$('conn').textContent='connected';
+  const ts=(s.tasks||[]);$('tcount').textContent=ts.filter(t=>!t.done).length+' open';
+  $('tasks').className='';$('tasks').innerHTML=ts.map((t,i)=>'<div class="item'+(t.done?' done':'')+'" data-t="'+encodeURIComponent(t.t)+'"><span class="b">'+(t.done?'✓':'')+'</span>'+esc(t.t)+(t.due?'<small>'+esc(String(t.due).slice(0,10))+'</small>':'')+'</div>').join('')||'<span class="empty">No tasks.</span>';
+  const tr=s.trackers||{};$('habits').className='';$('habits').innerHTML=Object.entries(tr).map(([k,v])=>'<div class="item'+(v[today()]?' done':'')+'" data-h="'+encodeURIComponent(k)+'"><span class="b">'+(v[today()]?'✓':'')+'</span>'+esc(k)+'<small>'+streak(v)+' day streak</small></div>').join('')||'<span class="empty">No habits yet.</span>'}
+ catch(e){$('conn').textContent=KEY?'offline':'no key'}}
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('tasks').onclick=async e=>{const r=e.target.closest('[data-t]');if(!r||r.classList.contains('done'))return;await tool('companion_task_done',{title:decodeURIComponent(r.dataset.t)}).catch(()=>{});load()};
+$('habits').onclick=async e=>{const r=e.target.closest('[data-h]');if(!r||r.classList.contains('done'))return;await tool('companion_tracker_mark',{name:decodeURIComponent(r.dataset.h)}).catch(()=>{});load()};
+$('addtask').onclick=async()=>{const v=$('newtask').value.trim();if(!v)return;$('newtask').value='';await tool('companion_task_add',{title:v}).catch(()=>{});load()};
+$('addhabit').onclick=async()=>{const v=$('newhabit').value.trim();if(!v)return;$('newhabit').value='';await tool('companion_tracker_mark',{name:v}).catch(()=>{});load()};
+load();setInterval(load,10000);
+
+// ---- listening: starts as soon as the app opens, restarts itself, no wake word ----
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,wantOn=true,running=false,denied=false;
+function setState(on,txt){$('orb').className=on?'on':'off';$('state').textContent=txt}
+function clean(t){return t.toLowerCase().replace(/[.,!?]/g,'').replace(/^(?:hey |ok |okay )?(?:jarvis|companion)[ ,]*/,'').trim()}
+function startRec(){if(!SR){setState(false,'This browser has no speech recognition. Use Chrome.');return}
+ if(running||!wantOn)return;
+ rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang='en-IN';rec.maxAlternatives=1;
+ rec.onstart=()=>{running=true;denied=false;$('tap').style.display='none';setState(true,'Listening…')};
+ rec.onresult=e=>{let interim='';for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k],t=r[0].transcript;
+   if(r.isFinal){const c=clean(t);$('heard').textContent=t.trim();if(c)send(c)}else interim+=t}
+  if(interim)$('heard').textContent=interim};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;setState(false,'Microphone is blocked');showTap()}};
+ rec.onend=()=>{running=false;if(wantOn&&!denied)setTimeout(startRec,350)};
+ try{rec.start()}catch(e){running=false}}
+function showTap(){$('tap').style.display='flex'}
+$('tapbtn').onclick=()=>{denied=false;wantOn=true;startRec()};
+$('mic').onclick=()=>{wantOn=!wantOn;$('mic').textContent=wantOn?'Mute':'Unmute';if(wantOn)startRec();else{try{rec&&rec.abort()}catch(e){}running=false;setState(false,'Muted')}};
+setInterval(()=>{if(wantOn&&!running&&!denied)startRec()},2500);
+startRec();
+setTimeout(()=>{if(!running&&wantOn)showTap()},2500);
+// keep the screen on and go full screen on the first touch
+(async function wl(){try{await navigator.wakeLock.request('screen')}catch(e){}})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{navigator.wakeLock.request('screen')}catch(e){}startRec()}});
+document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement){try{const r=document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}}},{once:false});
+</script></body></html>

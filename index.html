@@ -112,13 +112,11 @@ details summary{cursor:pointer;color:#83b6ff}
  <div id="bottom">
   <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0;line-height:1.5">"good morning" (daily briefing) · "what's the weather" · "set city to Hyderabad" · "set a timer for 10 minutes" · "focus 25 minutes" · "dim the screen" · "how are my streaks" · "Jarvis, search YouTube for om namah shivaya" · "save this" · "add this to mantra list" · "play saved ..." · "create routine night at 9 pm" · "add step play mantra to routine night" · "set alarm for 6 30 am" · "remind me in 10 minutes to stretch" · "create counter water" · "add milk to groceries" · "volume 40" · "sleep timer 30 minutes" · "bye Jarvis" to end</div></div>
   <div class="card"><details><summary>Settings (everything can be done by voice)</summary>
-   Wake word <input id="wake">
    Sync key (Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
    Google OAuth client ID (for Calendar and Tasks)<input id="gcid"><button id="gbtn" type="button">Connect Google</button> <span id="gstate" style="font-size:12px;color:#86a8e8"></span>
    Night prompt time <input id="ntime" type="time">
    Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
    <button id="save">Save</button>
-   <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Hey Buddy, Guru, Hey Hermes</div>
   </details></div>
  </div>
 </div>
@@ -186,7 +184,7 @@ function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
    else if(o.op==='set'&&o.value&&typeof o.value==='object')S.trackers=o.value;continue}
   if(k in sc){if(o.op==='set'){S[k]=sc[k](o.value);if(k==='vol'&&yt&&yt.setVolume)try{yt.setVolume(S.vol)}catch(e){}}continue}
   if(!(k in LISTS))continue;const f=LISTS[k];S[k]=S[k]||[];
-  const hit=x=>nm(x,f).includes(String(o.match||' ').toLowerCase());
+  const hit=x=>nm(x,f).includes(String(o.match||'\u0000').toLowerCase());
   if(o.op==='set'&&Array.isArray(o.value)){S[k]=o.value;if(k==='tasks')S.tomb=S.tomb||[]}
   else if(o.op==='add'&&o.item!=null){const it=o.item;if(k==='tasks'){const t=typeof it==='string'?{t:it}:it;if(!S.tasks.some(x=>x.t===t.t))S.tasks.push({done:false,id:Date.now()+Math.random(),...t});S.tomb=(S.tomb||[]).filter(x=>x!==t.t)}else S[k].push(it)}
   else if(o.op==='remove'){const gone=S[k].filter(hit);if(k==='tasks')S.tomb=(S.tomb||[]).concat(gone.map(x=>x.t));S[k]=S[k].filter(x=>!hit(x))}
@@ -234,7 +232,7 @@ function render(){
  $('saved').innerHTML=S.saved.map((v,i)=>`<div class="row"><span>⭐ ${v.title}</span><span><button class="go" data-act="psav" data-i="${i}">▶</button> ${X('dsaved',i)}</span></div>`).join('')||'<small>Nothing saved. Say "save this" while a video plays.</small>';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+tab));
- $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('links').value=S.links.join('\n');
+ $('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('links').value=S.links.join('\n');
 }
 function showTab(t){tab=t;render()}
 $('hadd').onclick=()=>{const n=$('hname').value.trim().toLowerCase();if(!n)return;S.trackers[n]=S.trackers[n]||{};$('hname').value='';save();render()};
@@ -252,7 +250,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  save();render()});
 $('gbtn').onclick=()=>{S.gcid=$('gcid').value.trim();save();gConnect(false)};
 renderCal&&0;
-$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gcid=$('gcid').value.trim();dirty=true;S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+$('save').onclick=()=>{S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gcid=$('gcid').value.trim();dirty=true;S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
 function initYT(){if(yt)return;yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true);if(e.data===1){try{const v=yt.getVideoData();if(v&&v.video_id){nowPlaying={id:v.video_id,title:v.title||''};$('nowp').textContent='▶ '+(v.title||'')}}catch(_){}}}}})}
@@ -371,7 +369,6 @@ async function handle(c){
  c=fixHeard(c);
  if(/^(yes|yeah|yep|sure|ok|okay|haan|ha|start)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;playMantra();return say('Starting the mantra. Want it all night, or should I stop after a while?')}
  if(/^(no|nope|nahi|not now)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;return say('Okay. Good night.')}
- if(m=c.match(/set (?:the )?wake ?word to (.+)/)){S.wake=m[1];save();render();return say('Wake word is now '+m[1])}
  if(m=c.match(/(?:stop tracking|remove tracker) (.+)/)){delete S.trackers[m[1]];save();render();return say('Removed '+m[1])}
  if(m=c.match(/(?:track|start tracking) (.+)/)){S.trackers[m[1]]=S.trackers[m[1]]||{};save();render();return say('Now tracking '+m[1])}
  if(m=c.match(/(?:i did|mark|done with|completed) (.+?)(?: done)?$/)){const k=Object.keys(S.trackers).find(k=>m[1].includes(k)||k.includes(m[1]));
@@ -405,11 +402,11 @@ async function handle(c){
  if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
  if(/use (?:google|accurate|cloud) (?:listening|speech|voice)/.test(c)){S.stt='google';save();return say('Google will listen to your commands after the wake word. The wake word itself stays on this tablet.')}
  if(/use (?:on ?device|local|private|offline) (?:listening|speech|voice)/.test(c)){S.stt='device';save();return say('Commands are now recognised on this tablet only.')}
- if(/(?:go|switch|work) offline|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
- if(/(?:go|switch|come) online|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
+ if(/\b(?:go|switch|work) offline\b|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
+ if(/\b(?:go|switch|come) online\b|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
  if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
- if(/(?:exit|leave|close|end|quit|minimi[sz]e|shrink).*(?:full ?screen|theat(?:er|re)|video)|(?:small|normal|windowed|original) (?:screen|size|mode)|^(?:exit|minimi[sz]e)$/.test(c)){vFull(false);return say('Okay')}
- if(/(?:full ?screen|theat(?:er|re) mode|maximi[sz]e|full size|make it (?:big|bigger|large)|expand)/.test(c)){return vFull(true)}
+ if(/\b(?:exit|leave|close|end|quit|minimi[sz]e|shrink)\b.*\b(?:full ?screen|theat(?:er|re)|video)\b|\b(?:small|normal|windowed|original) (?:screen|size|mode)\b|^(?:exit|minimi[sz]e)$/.test(c)){vFull(false);return say('Okay')}
+ if(/\b(?:full ?screen|theat(?:er|re) mode|maximi[sz]e|full size|make it (?:big|bigger|large)|expand)\b/.test(c)){return vFull(true)}
  if(m=c.match(/^(?:watch|open video of) (.+)/)){await searchYT(m[1]);setTimeout(()=>vFull(true),3500);return}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
@@ -454,7 +451,7 @@ async function handle(c){
  if(/(?:what|which|list) (?:my )?mantras?/.test(c))return say(S.links.length?'You have '+S.links.map(nameOf).join(', '):'No mantras yet. Copy a YouTube link and say add mantra.');
  if(m=c.match(/^play (?:the )?(?:mantra )?(.+)/)){const u=S.links.find(u=>nameOf(u).toLowerCase().includes(m[1]));if(u){S.idx=S.links.indexOf(u);save();playMantra();return say('Playing '+nameOf(u))}}
  if(m=c.match(/set (?:the )?(?:night|bedtime|mantra)(?: prompt| time)?(?: time)? to (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?/)){let h=+m[1],mi=m[2]||'00',ap=(m[3]||'').replace(' ','');if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;S.ntime=String(h).padStart(2,'0')+':'+mi;save();render();return say('Night prompt set for '+S.ntime)}
- if(/(?:tasks?|to ?dos?|to do list|pending|chores)/.test(c)&&/(?:what|which|any|list|read|show|tell|have|got|open|left|remaining|pending|status)/.test(c)&&!/(?:add|remove|delete|clear|done|complete|finish|mark|create|new)/.test(c)||/what do i (?:have|need|got) to do|what.?s on|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
+ if(/\b(?:tasks?|to ?dos?|to do list|pending|chores)\b/.test(c)&&/\b(?:what|which|any|list|read|show|tell|have|got|open|left|remaining|pending|status)\b/.test(c)&&!/\b(?:add|remove|delete|clear|done|complete|finish|mark|create|new)\b/.test(c)||/what do i (?:have|need|got) to do|what.?s on|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
 
  if(/what.?s the time|what time|time now|samay/.test(c))return say('It is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
  if(/what.?s the date|today.?s date|what day|which day/.test(c))return say('Today is '+new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}));
@@ -485,7 +482,7 @@ function listen(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR)return $('status').textContent='Speech recognition not supported here. Use Chrome.';
  rec=new SR();rec.continuous=true;rec.interimResults=false;rec.lang='en-IN';rec.maxAlternatives=1;
  rec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const raw=e.results[k][0].transcript.trim(),l=raw.toLowerCase();if(!l||speaking)continue;
-  if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)/.test(l)){$('heard').textContent='Heard: '+raw;handle(l);continue}
+  if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(l)){$('heard').textContent='Heard: '+raw;handle(l);continue}
   if(sessionOn){onSessionText(raw);continue}
   if(wakeIn(l)){startSession(0,!stripWake(l));onSessionText(raw)}}};
  rec.onerror=()=>{};

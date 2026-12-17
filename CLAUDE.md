@@ -126,3 +126,7 @@ When the Jarvis artifact is open in Chrome and its dictation is on (tap "Start l
 
 ## Claude-only control (current)
 The tablet no longer listens: no mic, no wake word, no STT. The user talks to the Claude app (voice) which has the Galaxy/Companion connector and controls this page with `companion_command` (same text as spoken commands: watch X, play X, full screen, exit full screen, pause, resume, stop, next, volume 30, set alarm for 6 30 am, add task X, say <text>) and `companion_apply` / task tools. Sync polls every 2 s. Keep Chrome open, screen on, Sound allowed, so autoplay works.
+
+## Remote app (remote.html)
+Separate page on the same site: https://arpit-companion.netlify.app/remote.html (own manifest `remote.webmanifest`, installable). Opens and starts listening at once (Chrome SpeechRecognition en-IN, auto-restart, no wake word), sends every phrase to the tablet through MCP/REST `companion_command`, plus buttons for the player, task list (`companion_get`/`companion_task_done`/`companion_task_add`) and habits (`companion_tracker_mark`). Key: first open as remote.html#key=<GALAXY_API_KEY>, or it reuses the key the Companion saved in localStorage on the same origin.
+Bug note: never write regexes with the two characters backslash-b through a non-raw python string in edit scripts: they turn into a backspace byte (0x08) and silently break the regex (full screen was broken by this).
