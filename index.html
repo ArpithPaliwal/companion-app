@@ -112,7 +112,7 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){if(S.offline)throw new Error('offline');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol}}
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null}}
 async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='Offline mode';return}if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
  try{
   const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
@@ -124,12 +124,13 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
    if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
   if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   const box=await tool('companion_inbox',{});
-  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
+  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
 setInterval(syncNow,5000);setTimeout(syncNow,1500);
+setInterval(()=>{if(S.ask&&Date.now()-S.ask.ts>120000){S.ask=null;save();say('Claude did not answer')}},5000);
 
 // ---- direct edits from Claude (companion_apply) ----
 function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
@@ -300,7 +301,11 @@ function setDim(v){S.dim=Math.max(0,Math.min(.85,v));save();$('dim').style.opaci
 // ---- hand a request to the Claude app on this tablet (it controls this app only, through the companion MCP connector) ----
 const escH=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function claudePrompt(q){return 'Companion request, spoken to my wall tablet: "'+q+'". Use ONLY the Companion connector tools (companion_get, companion_task_add, companion_task_done, companion_tracker_mark, companion_command). Do not use any other app or connector. If this needs live internet information, search the web, then put the answer on the tablet with companion_command "say ...". Finish with a short spoken confirmation using companion_command "say ...".'}
-function handoffClaude(q){const p=claudePrompt(q),web='https://claude.ai/new?q='+encodeURIComponent(p),intent='intent://claude.ai/new?q='+encodeURIComponent(p)+'#Intent;scheme=https;package=com.anthropic.claude;end';
+function handoffClaude(q){
+ if(S.key&&!S.offline&&S.askMode!=='app'){S.ask={id:Date.now().toString(36),q:q,ts:Date.now()};save();
+  $('info').innerHTML='Asked Claude: <b>'+escH(q)+'</b><br><br><small>Waiting for the Jarvis page to answer...</small>';
+  showTab('ai');say('Asking Claude');setTimeout(syncNow,200);return}
+ const p=claudePrompt(q),web='https://claude.ai/new?q='+encodeURIComponent(p),intent='intent://claude.ai/new?q='+encodeURIComponent(p)+'#Intent;scheme=https;package=com.anthropic.claude;end';
  $('info').innerHTML='Asked Claude: <b>'+escH(q)+'</b><br><br>If Claude did not open by itself, tap: <a href="'+intent+'" style="color:#9be7ff;font-size:18px">Open Claude app</a><br><br><small>Prompt copied. Claude acts on this tablet through the Companion connector and speaks the result here.</small>';
  showTab('ai');try{navigator.clipboard.writeText(p)}catch(e){}
  say('Asking Claude');setTimeout(()=>{try{location.href=intent}catch(e){}},1200)}
