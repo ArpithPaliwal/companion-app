@@ -348,7 +348,7 @@ async function handle(c){
  if(/brighten|day mode|brighter|full brightness|lights on/.test(c)){setDim(0);return say('Full brightness')}
  if(/(?:how|what) (?:are|is) my (?:streaks?|habits?|trackers?)/.test(c)){const e=Object.entries(S.trackers);return say(e.length?e.map(([k,v])=>k+', '+streak(v)+' days').join('. '):'No trackers yet')}
  if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
- if(/use claude (?:for|as)/.test(c)){S.brain='claude';save();return say('Open questions will go to Claude')}
+ if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
  if(/use (?:gemini|the ai|auto)/.test(c)){S.brain='auto';save();return say('Open questions will be answered hands free by the AI key, and go to Claude only if there is none')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
@@ -412,10 +412,9 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
- if(S.brain==='claude')return handoffClaude(c);
+ if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
  if(S.gemini||S.key||S.ai)return askAI(c);
- if(S.brain==='auto')return handoffClaude(c);
- say('I need the sync key to think for open questions. Paste it in settings once.');
+ say('I did not get that. For open questions add a sync key or Gemini key in settings.');
 }
 
 function listen(){
