@@ -39,15 +39,14 @@ input{width:100%}
 #tap button{font-size:22px;padding:16px 40px;border-radius:999px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
 #msg{color:#ffb4bd;font-size:14px;padding:0 18px;min-height:18px;text-align:center}
 *[id*="netlify" i],*[class*="netlify" i],a[href*="netlify.com"],iframe[id^=nl-],#nl-badge-frame,[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}</style></head><body>
-<div id="tap"><div id="taptxt">Tap once to allow the microphone</div><button id="tapbtn">Start listening</button></div>
 <header><h1>Companion Remote</h1><span id="conn">connecting…</span></header>
 <div id="hero">
  <div id="orb" class="off"></div>
- <div id="state">Starting…</div>
+ <div id="state">Not listening. Press Start.</div>
  <div id="heard"></div>
  <div id="sent"></div>
  <div id="msg"></div>
- <button id="mic" type="button">Mute</button>
+ <button id="mic" type="button" style="font-size:22px;padding:16px 44px;border-radius:999px;background:#2f6bff;box-shadow:0 0 30px #2f6bff">Start listening</button>
 </div>
 <main>
  <section class="card"><h2>Player</h2><div class="grid" id="quick"></div></section>
@@ -76,7 +75,7 @@ async function send(text){text=String(text||'').trim();if(!text)return;
  $('orb').classList.remove('send');void $('orb').offsetWidth;$('orb').classList.add('send');
  try{await tool('companion_command',{text});$('sent').textContent='Sent: '+text;$('msg').textContent='';lastSend=text}
  catch(e){$('sent').textContent='';$('msg').textContent=KEY?'Could not send ('+e.message+')':'Add your sync key: open this page once as remote.html#key=YOUR_KEY'}}
-const QUICK=[['▶ Resume','resume'],['⏸ Pause','pause'],['⏹ Stop','stop'],['⏭ Next','next'],['⛶ Full screen','full screen'],['⤓ Exit full','exit full screen'],['🔉 Vol −','softer'],['🔊 Vol +','louder'],['🕉 Mantra','play mantra'],['💤 Sleep 20m','sleep timer 20 minutes'],['🌤 Weather','what is the weather'],['🗣 Briefing','good morning']];
+const QUICK=[['▶ Resume','resume'],['⏸ Pause','pause'],['⏹ Stop','stop'],['⏭ Next','next'],['⏪ Back 10s','back 10 seconds'],['10s Forward ⏩','forward 10 seconds'],['⏪ Back 30s','back 30 seconds'],['30s Forward ⏩','forward 30 seconds'],['⛶ Tablet full screen','full screen'],['⤓ Exit full','exit full screen'],['🔉 Vol −','softer'],['🔊 Vol +','louder'],['🕉 Mantra','play mantra'],['💤 Sleep 20m','sleep timer 20 minutes'],['🌤 Weather','what is the weather'],['🗣 Briefing','good morning']];
 $('quick').innerHTML=QUICK.map(([l,c])=>'<button data-c="'+c+'">'+l+'</button>').join('');
 $('quick').onclick=e=>{const b=e.target.closest('button[data-c]');if(b)send(b.dataset.c)};
 $('send').onclick=()=>{send($('cmd').value);$('cmd').value=''};
@@ -95,30 +94,26 @@ $('addtask').onclick=async()=>{const v=$('newtask').value.trim();if(!v)return;$(
 $('addhabit').onclick=async()=>{const v=$('newhabit').value.trim();if(!v)return;$('newhabit').value='';await tool('companion_tracker_mark',{name:v}).catch(()=>{});load()};
 load();setInterval(load,10000);
 
-// ---- listening: starts as soon as the app opens, restarts itself, no wake word ----
+// ---- listening: starts only when you press the button ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,wantOn=true,running=false,denied=false;
+let rec=null,wantOn=false,running=false,denied=false,lastCmd='',lastAt=0;
 function setState(on,txt){$('orb').className=on?'on':'off';$('state').textContent=txt}
 function clean(t){return t.toLowerCase().replace(/[.,!?]/g,'').replace(/^(?:hey |ok |okay )?(?:jarvis|companion)[ ,]*/,'').trim()}
 function startRec(){if(!SR){setState(false,'This browser has no speech recognition. Use Chrome.');return}
  if(running||!wantOn)return;
  rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang='en-IN';rec.maxAlternatives=1;
- rec.onstart=()=>{running=true;denied=false;$('tap').style.display='none';setState(true,'Listening…')};
+ rec.onstart=()=>{running=true;denied=false;setState(true,'Listening…')};
  rec.onresult=e=>{let interim='';for(let k=e.resultIndex;k<e.results.length;k++){const r=e.results[k],t=r[0].transcript;
-   if(r.isFinal){const c=clean(t);$('heard').textContent=t.trim();if(c)send(c)}else interim+=t}
+   if(r.isFinal){const c=clean(t);$('heard').textContent=t.trim();
+    if(c.length>1&&!(c===lastCmd&&Date.now()-lastAt<3000)){lastCmd=c;lastAt=Date.now();send(c)}}else interim+=t}
   if(interim)$('heard').textContent=interim};
- rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;setState(false,'Microphone is blocked');showTap()}};
+ rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;wantOn=false;$('mic').textContent='Start listening';setState(false,'Microphone is blocked. Allow it in the browser address bar, then press Start.')}};
  rec.onend=()=>{running=false;if(wantOn&&!denied)setTimeout(startRec,350)};
  try{rec.start()}catch(e){running=false}}
-function showTap(){$('tap').style.display='flex'}
-$('tapbtn').onclick=()=>{denied=false;wantOn=true;startRec()};
-$('mic').onclick=()=>{wantOn=!wantOn;$('mic').textContent=wantOn?'Mute':'Unmute';if(wantOn)startRec();else{try{rec&&rec.abort()}catch(e){}running=false;setState(false,'Muted')}};
+$('mic').onclick=()=>{wantOn=!wantOn;$('mic').textContent=wantOn?'Stop listening':'Start listening';
+ if(wantOn){denied=false;startRec();try{navigator.wakeLock.request('screen')}catch(e){}}
+ else{try{rec&&rec.abort()}catch(e){}running=false;setState(false,'Not listening. Press Start.')}};
 setInterval(()=>{if(wantOn&&!running&&!denied)startRec()},2500);
-startRec();
-setTimeout(()=>{if(!running&&wantOn)showTap()},2500);
-// keep the screen on and go full screen on the first touch
-(async function wl(){try{await navigator.wakeLock.request('screen')}catch(e){}})();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{navigator.wakeLock.request('screen')}catch(e){}startRec()}});
-document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement){try{const r=document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}}},{once:false});
-new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-],[id^=nl-badge],[id*="netlify" i]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wantOn){try{navigator.wakeLock.request('screen')}catch(e){}startRec()}});
+const obs=new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-],[id^=nl-badge],[id*="netlify" i]').forEach(e=>e.remove())});obs.observe(document.documentElement,{childList:true,subtree:true});
 </script></body></html>

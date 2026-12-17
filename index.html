@@ -32,6 +32,7 @@ body.vfull:not(.isfs) #vfs{display:block}
 #vclose{display:none;position:fixed;top:10px;right:12px;z-index:70;font-size:20px;padding:6px 14px;border-radius:999px;border:1px solid #5ab0ff;background:rgba(5,15,40,.7);color:#cfe6ff}
 body.vfull #vclose{display:block}
 #player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 22px rgba(60,130,255,.3)}
+#ctl{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}#ctl button{flex:1;min-width:52px;padding:8px 6px;font-size:15px}
 #nowp{margin-top:6px;color:#86a8e8;font-size:13px;min-height:18px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(130,180,255,.14);font-size:15px}
 .row small{color:#86a8e8}
@@ -107,7 +108,7 @@ details summary{cursor:pointer;color:#83b6ff}
  </div>
  <div id="center"><div id="widgets"></div><div id="status">Idle</div><div id="heard"></div><div id="timer"></div></div>
  <div id="rcol">
-  <div class="card"><h2>Now playing</h2><div id="player"></div><button id="vfs" type="button">⛶ Tap for true full screen</button><button id="vclose" type="button">✕ Exit full screen</button><div id="nowp"></div></div>
+  <div class="card"><h2>Now playing</h2><div id="player"></div><button id="vfs" type="button">⛶ Tap for true full screen</button><button id="vclose" type="button">✕ Exit full screen</button><div id="ctl"><button data-p="-30">⏪ 30</button><button data-p="-10">⏪ 10</button><button data-p="pp">⏯</button><button data-p="10">10 ⏩</button><button data-p="30">30 ⏩</button><button data-p="next">⏭</button><button data-p="fs">⛶</button></div><div id="nowp"></div></div>
   <div class="card" style="flex:1"><div class="tabs"><button data-act="tab" data-v="results" class="on">YouTube</button><button data-act="tab" data-v="mantras">Mantras</button><button data-act="tab" data-v="saved">Saved</button><button data-act="tab" data-v="ai">AI</button></div>
    <div class="pane on" id="pane-results"><div id="results"></div></div><div class="pane" id="pane-mantras"><div id="mantras"></div></div><div class="pane" id="pane-saved"><div id="saved"></div></div><div class="pane" id="pane-ai"><div id="info">Ask me anything: say my wake word, then your question.</div></div></div>
  </div>
@@ -167,7 +168,7 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
    if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
   if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   const box=await tool('companion_inbox',{});
-  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(sessionOn)sessionEnd=Date.now()+40000;if(/^end session$/i.test(t)){endSession('bye')}else if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else await handle(t.toLowerCase())}
+  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(sessionOn)sessionEnd=Date.now()+40000;if(/^end session$/i.test(t)){endSession('bye')}else if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else{inboxMode=true;try{await handle(t.toLowerCase())}finally{inboxMode=false}}}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
@@ -261,7 +262,11 @@ window.onYouTubeIframeAPIReady=initYT;const ytWait=setInterval(()=>{if(yt)return
 function playMantra(next){ if(!S.links.length)return say('Add a mantra link in settings first.'); if(!ready)return say('Player is still loading.');
  S.idx=next?(S.idx+1)%S.links.length:S.idx%S.links.length; save();
  const p=parse(S.links[S.idx]); if(p.list)yt.loadPlaylist({list:p.list,listType:'playlist'}); else if(p.vid)yt.loadVideoById(p.vid); else return say('That link did not look like YouTube.');
- yt.setVolume(S.vol); $('nowp').textContent='Playing mantra '+(S.idx+1)+' of '+S.links.length+(allNight?' (all night)':'');}
+ ensurePlay();yt.setVolume(S.vol); $('nowp').textContent='Playing mantra '+(S.idx+1)+' of '+S.links.length+(allNight?' (all night)':'');}
+document.addEventListener('click',e=>{const b=e.target.closest('#ctl button');if(!b)return;const v=b.dataset.p;
+ if(v==='pp'){try{yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()}catch(x){}}
+ else if(v==='next')handle('next');else if(v==='fs')vFull(!document.body.classList.contains('vfull'));else seekBy(+v)});
+function seekBy(s){try{const cur=yt.getCurrentTime(),dur=yt.getDuration()||1e9;yt.seekTo(Math.max(0,Math.min(dur-1,cur+s)),true);yt.playVideo();$('status').textContent=(s>0?'Forward ':'Back ')+Math.abs(s)+' seconds'}catch(e){say('Nothing is playing')}}
 function stopMantra(){ytWas=null;vFull(false);allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
 function setVol(v){S.vol=Math.max(0,Math.min(100,v));save();ready&&yt.setVolume(S.vol);}
 function fadeStop(){let v=S.vol;const i=setInterval(()=>{v-=3;if(v<=0){clearInterval(i);stopMantra();ready&&yt.setVolume(S.vol);say('Mantra ended. Good night.')}else yt.setVolume(v)},500)}
@@ -296,11 +301,16 @@ document.addEventListener('fullscreenchange',()=>document.body.classList.toggle(
 
 // ---- YouTube search / save / routines ----
 async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
- try{const r=await fetch('https://api.piped.private.coffee/search?q='+encodeURIComponent(q)+'&filter=videos');const j=await r.json();
-  results=(j.items||[]).filter(x=>x.url&&x.url.includes('v=')).slice(0,8).map(x=>({id:x.url.split('v=')[1].split('&')[0],title:x.title,by:x.uploaderName,thumb:x.thumbnail}));
-  render();if(!results.length)return say('I found no videos for '+q);playResult(0)}
- catch(e){say('YouTube search is not reachable right now')}}
-function playResult(i){if(!results[i]||!ready)return;resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;say('Playing '+v.title.slice(0,70))}
+ const hosts=['api.piped.private.coffee','pipedapi.kavin.rocks','pipedapi.adminforge.de','pipedapi.leptons.xyz'];let j=null;
+ for(const h of hosts){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),7000);const r=await fetch('https://'+h+'/search?q='+encodeURIComponent(q)+'&filter=videos',{signal:ctl.signal});clearTimeout(to);if(!r.ok)continue;j=await r.json();if(j&&j.items&&j.items.length)break}catch(e){}}
+ if(!j)return say('YouTube search is not reachable right now');
+ results=(j.items||[]).filter(x=>x.url&&x.url.includes('v=')).slice(0,8).map(x=>({id:x.url.split('v=')[1].split('&')[0],title:x.title,by:x.uploaderName,thumb:x.thumbnail}));
+ render();if(!results.length)return say('I found no videos for '+q);playResult(0)}
+
+let mutedFallback=false;
+function ensurePlay(){setTimeout(()=>{try{const st=yt.getPlayerState();if(st!==1&&st!==3){yt.mute();yt.playVideo();mutedFallback=true;$('nowp').textContent+=' (muted: tap the screen for sound)'}}catch(e){}},2500)}
+document.addEventListener('pointerdown',()=>{if(mutedFallback){try{yt.unMute();yt.setVolume(S.vol)}catch(e){}mutedFallback=false}},true);
+function playResult(i){if(!results[i])return;if(!ready)return say('The player is still loading, try again in a few seconds.');resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;ensurePlay();say('Playing '+v.title.slice(0,70))}
 function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if(!S.saved.some(v=>v.id===nowPlaying.id))S.saved.push({id:nowPlaying.id,title:nowPlaying.title||nowPlaying.id});save();showTab('saved');say('Saved '+(nowPlaying.title||'this').slice(0,60))}
 function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
 async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
@@ -413,6 +423,9 @@ async function handle(c){
  if(/\b(?:exit|leave|close|end|quit|minimi[sz]e|shrink)\b.*\b(?:full ?screen|theat(?:er|re)|video)\b|\b(?:small|normal|windowed|original) (?:screen|size|mode)\b|^(?:exit|minimi[sz]e)$/.test(c)){vFull(false);return say('Okay')}
  if(/\b(?:full ?screen|theat(?:er|re) mode|maximi[sz]e|full size|make it (?:big|bigger|large)|expand)\b/.test(c)){return vFull(true)}
  if(m=c.match(/^(?:watch|open video of) (.+)/)){await searchYT(m[1]);setTimeout(()=>vFull(true),3500);return}
+ if(m=c.match(/^(?:fast )?(?:forward|skip|skip ahead|skip forward|ahead|seek forward|go forward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1))}
+ if(m=c.match(/^(?:rewind|back|backward|skip back|go back|seek back|seek backward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(-(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1)))}
+ if(/^(?:restart|from the start|from start|replay)$/.test(c)){try{yt.seekTo(0,true);yt.playVideo()}catch(e){}return say('From the start')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -479,6 +492,7 @@ async function handle(c){
  if(/quote|inspire/.test(c)){return say(await quote())}
  if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
  if(!snapped){const sn=snapWords(c);if(sn!==c){const r=new String(sn);r.__snapped=1;return handle(r)}}
+ if(inboxMode){$('status').textContent='Not understood: '+c;return}
  const open=S.tasks.filter(t=>!t.done).length;$('info').textContent='I did not understand: "'+c+'"\n\nTry: what are my tasks, add task X, play X, set alarm for 6 30 am, what is the weather, create counter X, run routine X, volume 30, bye.';
  say('Sorry, I did not get that. You have '+open+' open task'+(open===1?'':'s')+'. Try asking about your tasks, alarms, widgets, or say play and a song name.');
 }
@@ -515,7 +529,7 @@ function mkRec(){try{vrec&&vrec.remove()}catch(e){}
   if(sessionOn){if(!claudeMode&&S.stt!=='google')onSessionText(t);return}
   if(wakeIn(t)){lastWake=Date.now();startSession(0,!stripWake(t.toLowerCase()));onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
-let ytWas=null;
+let ytWas=null,inboxMode=false;
 function duck(on){if(!ready)return;try{
  if(on){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const playing=yt.getPlayerState&&yt.getPlayerState()===1;ytWas=playing?{id:vid}:null;if(playing)yt.pauseVideo()}
  else{yt.setVolume(S.vol);if(ytWas){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const st=yt.getPlayerState&&yt.getPlayerState();if(vid===ytWas.id&&st!==1&&st!==3)yt.playVideo();ytWas=null}}
