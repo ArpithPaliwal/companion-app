@@ -87,7 +87,7 @@ details summary{cursor:pointer;color:#83b6ff}
 <script>
 const $=id=>document.getElementById(id);
 let sessionOn=false,sessionEnd=0,capRun=false,nowPlaying=null,results=[],resIdx=0,ytAsk=false,tab='results',ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],brain:'claude',dim:0,city:'',lat:null,lon:null,trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -277,6 +277,14 @@ async function briefing(){const d=new Date();const hr=d.getHours();const parts=[
  say(parts.join(' '))}
 function setDim(v){S.dim=Math.max(0,Math.min(.85,v));save();$('dim').style.opacity=S.dim}
 
+// ---- hand a request to the Claude app on this tablet (it controls this app only, through the companion MCP connector) ----
+const escH=x=>x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function claudePrompt(q){return 'Companion request, spoken to my wall tablet: "'+q+'". Use ONLY the Companion connector tools (companion_get, companion_task_add, companion_task_done, companion_tracker_mark, companion_command). Do not use any other app or connector. If this needs live internet information, search the web, then put the answer on the tablet with companion_command "say ...". Finish with a short spoken confirmation using companion_command "say ...".'}
+function handoffClaude(q){const p=claudePrompt(q),web='https://claude.ai/new?q='+encodeURIComponent(p),intent='intent://claude.ai/new?q='+encodeURIComponent(p)+'#Intent;scheme=https;package=com.anthropic.claude;end';
+ $('info').innerHTML='Asked Claude: <b>'+escH(q)+'</b><br><br>If Claude did not open by itself, tap: <a href="'+intent+'" style="color:#9be7ff;font-size:18px">Open Claude app</a><br><br><small>Prompt copied. Claude acts on this tablet through the Companion connector and speaks the result here.</small>';
+ showTab('ai');try{navigator.clipboard.writeText(p)}catch(e){}
+ say('Asking Claude');setTimeout(()=>{try{location.href=intent}catch(e){}},1200)}
+
 async function handle(c){
  c=c.toLowerCase().replace(/[.,!?]/g,'').trim(); let m;
  if(ytAsk){ytAsk=false;if(!/^(cancel|never ?mind|stop)/.test(c))return searchYT(c)}
@@ -313,6 +321,9 @@ async function handle(c){
  if(/dim|night mode|darker|lower (?:the )?brightness/.test(c)&&!/dimension/.test(c)){setDim(S.dim?S.dim+.15:.55);return say('Dimmed')}
  if(/brighten|day mode|brighter|full brightness|lights on/.test(c)){setDim(0);return say('Full brightness')}
  if(/(?:how|what) (?:are|is) my (?:streaks?|habits?|trackers?)/.test(c)){const e=Object.entries(S.trackers);return say(e.length?e.map(([k,v])=>k+', '+streak(v)+' days').join('. '):'No trackers yet')}
+ if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
+ if(/use claude (?:for|as)/.test(c)){S.brain='claude';save();return say('Open questions will go to Claude')}
+ if(/use gemini/.test(c)){S.brain='gemini';save();return say('Open questions will go to Gemini')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -375,6 +386,7 @@ async function handle(c){
  if(/cancel timer/.test(c)){clearTimeout(sleepT);return say('Timer cancelled')}
  if(m=c.match(/(?:tell me about|what is|who is|search) (.+)/)){const a=await wiki(m[1]);return say(a)}
  if(/quote|inspire/.test(c)){return say(await quote())}
+ if(S.brain==='claude'&&!/^(?:use gemini|use claude)/.test(c))return handoffClaude(c);
  if(S.gemini||S.key||S.ai)return askAI(c);
  say('I need the sync key to think for open questions. Paste it in settings once.');
 }
