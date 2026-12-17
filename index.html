@@ -10,6 +10,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;color:#e3edff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;background:radial-gradient(1300px 900px at 50% 40%,#0b2f8a 0%,#071a4a 42%,#02040d 100%)}
+#nl-badge-frame,iframe[id^=nl-],[id^=nl-badge]{display:none!important;visibility:hidden!important;width:0!important;height:0!important}
 canvas#bg{position:fixed;inset:0;z-index:0}
 #wrap{position:relative;z-index:1;height:100vh;display:grid;grid-template-columns:1fr 1.05fr 1.15fr;grid-template-rows:auto 1fr auto;gap:12px;padding:12px}
 .card{background:linear-gradient(160deg,rgba(40,90,210,.26),rgba(12,30,90,.34));border:1px solid rgba(130,180,255,.3);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:20px;padding:12px 14px;box-shadow:0 0 28px rgba(60,130,255,.16) inset,0 8px 30px rgba(0,10,50,.35);overflow:auto;min-height:0}
@@ -316,7 +317,7 @@ function listen(){
   // strict gate: anything without the wake word is dropped here (not shown, stored or processed)
   if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(t)){$('heard').textContent='Heard: '+t;handle(t);return}
   const i=t.indexOf(S.wake),awake=Date.now()<awakeUntil;
-  if((i>=0||awake)&&/\b(bye|goodbye|good bye)\b/.test(t)){awakeUntil=0;return say('Goodbye')}
+  if((i>=0||awake)&&/\b(bye|by|buy|goodbye|good bye)\b/.test(t)&&(i>=0||/^(bye|by|buy|goodbye|good bye)\W*$/.test(t.trim()))){awakeUntil=0;return say('Goodbye')}
   if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;awakeUntil=Date.now()+40000;if(rest)handle(rest);else $('status').textContent='Listening...'}
   else if(awake){awakeUntil=Date.now()+40000;$('heard').textContent='Heard: '+t;handle(t)}};
  rec.onerror=()=>{};
@@ -329,7 +330,8 @@ let engine='cloud',model=null,vrec=null,vctx=null,vstream=null,vproc=null,vsrc=n
 const norm=x=>x.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
 function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
 function wakeIn(t){const n=norm(t),w=norm(S.wake);if(!w||!n)return false;if(n.replace(/ /g,'').includes(w.replace(/ /g,'')))return true;
- return !w.includes(' ')&&w.length>=5&&n.split(' ').some(x=>x.length>=4&&lev(x,w)<=1)}
+ if(w.includes(' '))return false;const tol=w.length>=6?2:w.length>=5?1:0;if(!tol)return false;
+ const ws=n.split(' ');for(let k=0;k<ws.length;k++){if(ws[k].length>=3&&lev(ws[k],w)<=tol)return true;if(k+1<ws.length&&lev(ws[k]+ws[k+1],w)<=tol)return true}return false}
 function stripWake(t){const i=t.toLowerCase().indexOf(S.wake.toLowerCase());return i>=0?(t.slice(i+S.wake.length).trim()||''):t}
 function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
@@ -345,7 +347,7 @@ function pump(){if(!sessionOn||speaking||capRun)return;
  capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
  capRec.onerror=()=>{};capRec.onend=()=>{capRun=false};
  try{capRec.start()}catch(e){capRun=false}}
-function isBye(l){return /\b(bye|goodbye|good bye)\b/.test(l)&&(wakeIn(l)||/^(bye|goodbye|good bye)\W*$/.test(l.trim()))}
+function isBye(l){return /\b(bye|by|buy|bi|goodbye|good bye|good night|goodnight)\b/.test(l)&&(wakeIn(l)||/^(bye|by|buy|goodbye|good bye|good night|goodnight)\W*$/.test(l.trim()))}
 function onSessionText(t){const l=t.toLowerCase();$('heard').textContent='Heard: '+t;
  if(isBye(l))return endSession('Goodbye');
  sessionEnd=Date.now()+40000;handle(stripWake(l)||l)}
@@ -374,5 +376,6 @@ $('go').onclick=async()=>{$('start').style.display='none';
  if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
  else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
 render();
+new MutationObserver(()=>{document.querySelectorAll('#nl-badge-frame,iframe[id^=nl-]').forEach(e=>e.remove())}).observe(document.documentElement,{childList:true,subtree:true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
