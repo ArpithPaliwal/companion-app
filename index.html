@@ -112,10 +112,10 @@ function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}
 
 // ---- cloud sync + MCP bridge (Learning Galaxy API) ----
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
-async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
+async function tool(n,a){if(S.offline)throw new Error('offline');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
 function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol}}
-async function syncNow(){if(syncing)return;if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
+async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='Offline mode';return}if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
  try{
   const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
   if(r&&typeof r==='object'){
@@ -220,26 +220,26 @@ function stopMantra(){allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();
 function setVol(v){S.vol=Math.max(0,Math.min(100,v));save();ready&&yt.setVolume(S.vol);}
 function fadeStop(){let v=S.vol;const i=setInterval(()=>{v-=3;if(v<=0){clearInterval(i);stopMantra();ready&&yt.setVolume(S.vol);say('Mantra ended. Good night.')}else yt.setVolume(v)},500)}
 
-async function wiki(q){try{const s=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(q))).json();
+async function wiki(q){if(S.offline)return 'I am in offline mode. Say go online first.';try{const s=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=1&srsearch='+encodeURIComponent(q))).json();
  const title=s.query.search[0].title;const r=await (await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(title))).json();
  $('info').textContent=r.title+'\n\n'+r.extract;return r.extract.split('. ').slice(0,2).join('. ')+'.'}catch(e){return 'I could not fetch that.'}}
-async function quote(){try{const r=await (await fetch('https://dummyjson.com/quotes/random')).json();$('info').textContent='“'+r.quote+'”\n— '+r.author;return r.quote+' By '+r.author}catch(e){return 'Could not fetch a quote.'}}
+async function quote(){if(S.offline)return 'I am in offline mode. Say go online first.';try{const r=await (await fetch('https://dummyjson.com/quotes/random')).json();$('info').textContent='“'+r.quote+'”\n— '+r.author;return r.quote+' By '+r.author}catch(e){return 'Could not fetch a quote.'}}
 
 // ---- AI brain: questions go through Galaxy -> Hermes bridge on the PC (uses your Claude subscription, no API key) ----
 
 const plain=x=>x.replace(/[#*_`>\[\]]/g,'').replace(/\s+/g,' ').trim();
-async function askAI(q){thinking=true;awakeUntil=Date.now()+60000;$('status').textContent='Thinking...';$('info').textContent='You: '+q+'\n\nThinking...';
+async function askAI(q){const insess=sessionOn,sayX=t=>{if(insess&&!sessionOn){$('info').textContent+=' | '+t;return}say(t)};if(S.offline)return say('I am in offline mode. Say go online for open questions.');thinking=true;awakeUntil=Date.now()+60000;$('status').textContent='Thinking...';$('info').textContent='You: '+q+'\n\nThinking...';
  try{
   if(S.gemini){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key='+encodeURIComponent(S.gemini),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:'You are the voice of a wall-mounted tablet assistant for Arpit. Answer in at most three short spoken sentences, plain text, no markdown or lists.'}]},contents:[{role:'user',parts:[{text:q}]}]})});
-   const j=await r.json();const a=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(' '))||(j.error&&j.error.message)||'No answer.';$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return say(plain(a).slice(0,500))}
-  if(S.ai&&!S.key){const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return say(plain(a))}
+   const j=await r.json();const a=(j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(' '))||(j.error&&j.error.message)||'No answer.';$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return sayX(plain(a).slice(0,500))}
+  if(S.ai&&!S.key){const r=await fetch(S.ai,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});const j=await r.json();const a=j.answer||j.text||JSON.stringify(j);$('info').textContent='You: '+q+'\n\n'+a;thinking=false;awakeUntil=0;return sayX(plain(a))}
   const {id}=await tool('companion_ask',{prompt:q});
   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const a=await tool('companion_answer',{id});
-   if(a.status==='done'){const txt=a.reply||'I have no answer.';$('info').textContent='You: '+q+'\n\n'+txt;thinking=false;awakeUntil=0;return say(plain(txt).slice(0,500))}
+   if(a.status==='done'){const txt=a.reply||'I have no answer.';$('info').textContent='You: '+q+'\n\n'+txt;thinking=false;awakeUntil=0;return sayX(plain(txt).slice(0,500))}
    if(a.status==='error'){break}
-   if(a.waiting&&i>3){thinking=false;awakeUntil=0;return say('My brain on the PC is offline right now.')}}
+   if(a.waiting&&i>3){thinking=false;awakeUntil=0;return sayX('My brain on the PC is offline right now.')}}
   thinking=false;awakeUntil=0;say('That took too long. Try again in a moment.')
- }catch(e){thinking=false;awakeUntil=0;say('I could not reach my brain.')}}
+ }catch(e){thinking=false;awakeUntil=0;sayX('I could not reach my brain.')}}
 
 // ---- YouTube search / save / routines ----
 async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
@@ -289,7 +289,7 @@ setInterval(()=>{if(S.gon)gSync()},300000);
 const WX={0:'clear',1:'mostly clear',2:'partly cloudy',3:'overcast',45:'foggy',48:'foggy',51:'light drizzle',53:'drizzle',55:'heavy drizzle',61:'light rain',63:'rain',65:'heavy rain',71:'light snow',73:'snow',75:'heavy snow',80:'rain showers',81:'rain showers',82:'heavy showers',95:'thunderstorm',96:'thunderstorm with hail',99:'thunderstorm with hail'};
 let wxData=null;
 async function setCity(name){try{const g=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(name))).json();const r=g.results&&g.results[0];if(!r)return false;S.city=r.name;S.lat=r.latitude;S.lon=r.longitude;save();await getWx();return true}catch(e){return false}}
-async function getWx(){if(S.lat==null){try{const p=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:8000}));S.lat=p.coords.latitude;S.lon=p.coords.longitude;S.city=S.city||'here';save()}catch(e){return null}}
+async function getWx(){if(S.offline)return null;if(S.lat==null){try{const p=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:8000}));S.lat=p.coords.latitude;S.lon=p.coords.longitude;S.city=S.city||'here';save()}catch(e){return null}}
  try{const j=await (await fetch('https://api.open-meteo.com/v1/forecast?latitude='+S.lat+'&longitude='+S.lon+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1')).json();
   wxData={t:Math.round(j.current.temperature_2m),f:Math.round(j.current.apparent_temperature),c:WX[j.current.weather_code]||'unsettled',hi:Math.round(j.daily.temperature_2m_max[0]),lo:Math.round(j.daily.temperature_2m_min[0]),rain:j.daily.precipitation_probability_max[0]};
   $('wx').textContent=wxData.t+'° '+wxData.c+' · '+S.city;return wxData}catch(e){return null}}
@@ -348,6 +348,8 @@ async function handle(c){
  if(/brighten|day mode|brighter|full brightness|lights on/.test(c)){setDim(0);return say('Full brightness')}
  if(/(?:how|what) (?:are|is) my (?:streaks?|habits?|trackers?)/.test(c)){const e=Object.entries(S.trackers);return say(e.length?e.map(([k,v])=>k+', '+streak(v)+' days').join('. '):'No trackers yet')}
  if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
+ if(/(?:go|switch|work) offline|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
+ if(/(?:go|switch|come) online|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
  if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
  if(/use (?:gemini|the ai|auto)/.test(c)){S.brain='auto';save();return say('Open questions will be answered hands free by the AI key, and go to Claude only if there is none')}
  // ---- youtube ----
@@ -424,7 +426,7 @@ function listen(){
   // strict gate: anything without the wake word is dropped here (not shown, stored or processed)
   if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(t)){$('heard').textContent='Heard: '+t;handle(t);return}
   const i=t.indexOf(S.wake),awake=Date.now()<awakeUntil;
-  if((i>=0||awake)&&/\b(bye|by|buy|goodbye|good bye)\b/.test(t)&&(i>=0||/^(bye|by|buy|goodbye|good bye)\W*$/.test(t.trim()))){awakeUntil=0;return say('Goodbye')}
+  if((i>=0||awake)&&/\b(bye|by|buy|goodbye|good bye)\b/.test(t)&&(i>=0||/^(bye|by|buy|goodbye|good bye)\W*$/.test(t.trim()))){awakeUntil=0;try{speechSynthesis.cancel()}catch(e){}$('status').textContent='Say '+S.wake+' to wake me';return}
   if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;awakeUntil=Date.now()+40000;if(rest)handle(rest);else $('status').textContent='Listening...'}
   else if(awake){awakeUntil=Date.now()+40000;$('heard').textContent='Heard: '+t;handle(t)}};
  rec.onerror=()=>{};
@@ -436,35 +438,45 @@ setInterval(()=>{if(engine==='cloud'&&!speaking&&rec)try{rec.start()}catch(e){}}
 let engine='cloud',model=null,vrec=null,vctx=null,vstream=null,vproc=null,vsrc=null,vstate='idle',capRec=null,lastWake=0;
 const norm=x=>x.toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
 function lev(a,b){const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
-function wakeIn(t){const n=norm(t),w=norm(S.wake);if(!w||!n)return false;if(n.replace(/ /g,'').includes(w.replace(/ /g,'')))return true;
- if(w.includes(' '))return false;const tol=w.length>=6?2:w.length>=5?1:0;if(!tol)return false;
- const ws=n.split(' ');for(let k=0;k<ws.length;k++){if(ws[k].length>=3&&lev(ws[k],w)<=tol)return true;if(k+1<ws.length&&lev(ws[k]+ws[k+1],w)<=tol)return true}return false}
-function stripWake(t){const i=t.toLowerCase().indexOf(S.wake.toLowerCase());return i>=0?(t.slice(i+S.wake.length).trim()||''):t}
+const ALIAS={jarvis:['service','jarves','jervis','travis','davis','gorvis','charvis','harvest','jarvish','garvis','jar vis','java is','jabs','jarvi','jarwis','jarbis','servis','jervas','chavis','javis','harvis']};
+function skel(w){return w.replace(/ph/g,'f').replace(/sh|ch|[czx]/g,'s').replace(/[jgdtkq]/g,'t').replace(/[vwfbp]/g,'p').replace(/[nm]/g,'n').replace(/[aeiouyh]/g,'').replace(/(.)\1+/g,'$1')}
+function wmatch(c,w){if(!c||!w)return false;if(c===w)return true;const al=ALIAS[w]||[];if(al.includes(c))return true;
+ const L=Math.max(c.length,w.length);if(L<4||c.length<3)return false;const raw=lev(c,w),sk=lev(skel(c),skel(w));
+ return raw<=Math.ceil(w.length/2)&&sk<=1&&skel(w).length>=3||raw<=1&&w.length>=4}
+function wakePos(t){const ws=norm(t).split(' '),w=norm(S.wake).replace(/ /g,'');if(!w)return -1;const wl=norm(S.wake).split(' ').length;
+ for(let k=0;k<ws.length;k++){for(let n=1;n<=Math.max(2,wl);n++){if(k+n>ws.length)break;const c=ws.slice(k,k+n).join('');if(wmatch(c,w)||ws.slice(k,k+n).join(' ').includes(norm(S.wake)))return k+n}}return -1}
+function wakeIn(t){return wakePos(t)>=0}
+function stripWake(t){const p=wakePos(t);if(p<0)return t.trim();const ws=norm(t).split(' ');return ws.slice(p).join(' ').replace(/^(please|pls)\s+/,'').trim()}
 function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
- const on=t=>{if(!t||vstate!=='idle'||speaking)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();captureOnce()}};
- vrec.on('partialresult',m=>on(m.result.partial));vrec.on('result',m=>on(m.result.text))}
+ vrec.on('partialresult',m=>{const t=m.result.partial;if(!t||speaking||sessionOn)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();startSession()}});
+ vrec.on('result',m=>{const t=(m.result.text||'').trim();if(!t||speaking)return;
+  if(sessionOn){onSessionText(t);return}
+  if(wakeIn(t)){lastWake=Date.now();startSession();onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
 function duck(on){if(!ready)return;try{yt.setVolume(on?Math.min(S.vol,12):S.vol)}catch(e){}}
 function startSession(ms){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
  sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';pump()}
-function pump(){if(!sessionOn||speaking||capRun)return;
+function pump(){if(engine==='device'||!sessionOn||speaking||capRun)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
  capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
  capRec.onerror=()=>{};capRec.onend=()=>{capRun=false};
  try{capRec.start()}catch(e){capRun=false}}
-function isBye(l){return /\b(bye|by|buy|bi|goodbye|good bye|good night|goodnight)\b/.test(l)&&(wakeIn(l)||/^(bye|by|buy|goodbye|good bye|good night|goodnight)\W*$/.test(l.trim()))}
+function isBye(l){const n=norm(l),ws=n.split(' ').filter(Boolean);if(!ws.length)return false;
+ if(/\b(bye|bye bye|goodbye|good bye|good night|goodnight|see you|see ya|stop listening|that.?s all|thats all|that will be all|exit|go to sleep|tata|ta ta|alvida|over and out)\b/.test(n)&&ws.length<=4)return true;
+ const core=ws.filter(x=>!['ok','okay','hey','hi','please','thanks','thank','you','then','now','jarvis',norm(S.wake)].includes(x));
+ return core.length>0&&core.length<=2&&core.every(x=>['by','buy','bi','bay','bhai','bye'].includes(x))}
 function onSessionText(t){const l=t.toLowerCase();$('heard').textContent='Heard: '+t;
- if(isBye(l))return endSession('Goodbye');
- sessionEnd=Date.now()+40000;handle(stripWake(l)||l)}
-function endSession(msg){if(!sessionOn)return;sessionOn=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
- setTimeout(()=>{vstate='idle';if(engine==='device'){mkRec();micCheck()}},700);if(msg==='Goodbye')say('Goodbye');else $('status').textContent='Say '+S.wake+' to wake me'}
+ if(isBye(l))return endSession('bye');
+ sessionEnd=Date.now()+40000;const cmd=stripWake(l);if(!cmd){$('status').textContent='Listening...';return}handle(cmd)}
+function endSession(msg){if(!sessionOn)return;sessionOn=false;try{speechSynthesis.cancel()}catch(e){}speaking=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
+ setTimeout(()=>{vstate='idle';if(engine==='device'){mkRec();micCheck()}},700);$('status').textContent='Say '+S.wake+' to wake me'}
 setInterval(()=>{if(!sessionOn)return;const left=sessionEnd-Date.now();if(left<=0)return endSession('timeout');$('timer').textContent='LISTENING · '+Math.ceil(left/1000)+'s · say "bye '+S.wake+'" to stop';if(!capRun&&!speaking)pump()},500);
 async function wireMic(){try{vproc&&vproc.disconnect();vsrc&&vsrc.disconnect()}catch(e){}
  vstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
  vsrc=vctx.createMediaStreamSource(vstream);vproc=vctx.createScriptProcessor(4096,1,1);
- vproc.onaudioprocess=e=>{if(vstate==='idle'&&!speaking&&vrec){try{vrec.acceptWaveform(e.inputBuffer)}catch(_){}}};
+ vproc.onaudioprocess=e=>{if(!speaking&&vrec){try{vrec.acceptWaveform(e.inputBuffer)}catch(_){}}};
  vsrc.connect(vproc);vproc.connect(vctx.destination)}
 function micCheck(){const t=vstream&&vstream.getAudioTracks()[0];if(!t||t.readyState!=='live'||vctx.state!=='running'){vctx.resume&&vctx.resume();wireMic().catch(()=>{})}}
 setInterval(()=>{if(engine==='device'&&vstate==='idle')micCheck()},5000);

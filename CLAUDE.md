@@ -94,3 +94,9 @@ Tasks are a local table (`S.tasks [{id,t,done,due?,gid?}]`) that works with no G
 
 ## Full control from Claude (`companion_apply`)
 Claude edits anything via MCP tool `companion_apply {ops:[{op,key,...}]}` (queued in the inbox as `ops:<json>`, applied by `applyOps()` in index.html within ~5s). keys: tasks, alarms, reminders, routines, widgets, saved, links, trackers, wake, ntime, vol. ops: add(item), remove(match), update(match,changes), set(value). Removed tasks go to `S.tomb` so the merge sync does not resurrect them. Tool lives in learning-galaxy `scripts/galaxy-tools.mjs`, exposed on `/api/mcp-companion` via `COMPANION_TOOLS`. Existing Claude connectors must refresh/reconnect to see the new tool.
+
+## Voice update (fuzzy wake, on-device commands, offline mode)
+- Wake: `wakePos/wmatch` = alias list + consonant-skeleton fuzzy match (jarvis ~ service, travis, harvest, jarvish...). `stripWake` removes it from the start of the utterance.
+- On-device engine: ONE always-on Vosk recognizer. Partial wake result starts the session; final results during a session go to `onSessionText` (no cloud SpeechRecognition any more in device mode, so audio never leaves the tablet).
+- End a session by saying bye / goodbye / good night / see you / stop listening / that's all (no wake word needed). Ending is silent (TTS cancelled, no "Goodbye"); late AI answers after the session ended are shown, not spoken.
+- `S.offline`: voice "go offline" / "go online". Offline blocks sync (so Claude control pauses), Gemini/bridge, Wikipedia, quotes, weather. YouTube still works.
