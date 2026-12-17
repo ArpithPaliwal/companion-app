@@ -52,11 +52,32 @@ details summary{cursor:pointer;color:#83b6ff}
 #start{position:fixed;inset:0;background:radial-gradient(circle,#0b2f8a,#02040d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;font-size:28px;letter-spacing:.08em}
 #start button{font-size:22px;padding:16px 44px;background:#2f6bff;box-shadow:0 0 34px #2f6bff;border-radius:999px}
 @media(max-width:800px){#wrap{grid-template-columns:1fr;overflow:auto;height:auto}body{overflow:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}#center{min-height:40vh}}
+
+/* ---- landscape clean layout ---- */
+#wrap{grid-template-columns:1.75fr 1fr;grid-template-rows:auto 1fr auto auto;gap:10px;padding:10px}
+#top{grid-column:1/3;padding:6px 18px}
+#clock{font-size:28px}
+#rcol{grid-column:1;grid-row:2}
+#lcol{grid-column:2;grid-row:2;overflow:auto}
+#lcol .card:nth-child(4){order:-1;flex:1 1 auto}
+#lcol .card:nth-child(2){display:none}
+#lcol .card:nth-child(1),#lcol .card:nth-child(3){flex:none;max-height:16vh}
+#center{grid-column:1/3;grid-row:3;flex-direction:row;justify-content:space-between;align-items:center;padding:0 10px}
+#widgets{max-height:12vh;justify-content:flex-start;width:auto;flex:1}
+#status{font-size:18px;min-height:0;max-width:60%;text-align:right}
+#heard,#timer{display:none}
+#bottom{grid-column:1/3;grid-row:4;display:block}
+#bottom .card:first-child{display:none}
+#bottom .card{padding:4px 12px}
+#rcol .card:first-child{flex:none;overflow:hidden}
+#player{max-height:54vh;width:100%;margin:0 auto}
+#rcol .card:last-child{flex:1;min-height:0}
+@media(max-width:800px){#wrap{grid-template-columns:1fr;grid-template-rows:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}#center{flex-direction:column}#status{max-width:100%;text-align:center}#lcol{overflow:visible}#lcol .card:nth-child(1),#lcol .card:nth-child(3){max-height:none}}
 </style></head><body>
 <canvas id="bg"></canvas>
 <div id="dim"></div>
 <div id="ring" style="display:none;position:fixed;inset:0;z-index:8;background:radial-gradient(circle,#1a3fa8e6,#02040df2);flex-direction:column;align-items:center;justify-content:center;gap:18px"><div id="ringtxt" style="font-size:34px;color:#9be7ff;text-shadow:0 0 20px #3aa0ff;text-align:center"></div><div style="display:flex;gap:16px"><button id="rstop" style="font-size:24px;padding:18px 38px;background:#2f6bff">Stop</button><button id="rsnz" style="font-size:24px;padding:18px 38px">Snooze 5 min</button></div></div>
-<div id="start"><div>COMPANION</div><button id="go">Tap to wake</button><div style="font-size:13px;color:#8fb0ee;letter-spacing:0">One tap allows the mic, sound and keeps the screen awake</div></div>
+<div id="start"><div>COMPANION</div><button id="go">Tap to wake</button><div style="font-size:13px;color:#8fb0ee;letter-spacing:0">One tap turns on sound, full screen and keeps the screen awake</div></div>
 <div id="wrap">
  <div id="top" class="card"><span id="clock">--:--</span><span id="wx" style="color:#a6ecff;font-size:15px"></span><span id="sync"></span><span id="date"></span></div>
  <div id="lcol">
@@ -187,9 +208,9 @@ function render(){
  const rts=S.routines.map((r,i)=>`<div class="row" style="align-items:flex-start"><span>🔁 <b>${r.name}</b> <small>at ${r.t}</small><br><small>${r.steps.length?r.steps.join(' → '):'no steps yet, say: add step play mantra to routine '+r.name}</small></span>${X('droutine',i)}</div>`).join('');
  $('routines').innerHTML=`<div class="row"><span>🌙 Night mantra prompt <small>${S.ntime}</small></span></div>`+rts+alarms+rem;
  $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span class="chk" data-act="tmark" data-k="${k}">${v[today()]?'✅':'⬜'} ${k}</span><span><small>${streak(v)} day streak</small> ${X('dtracker',0,k)}</span></div>`).join('')||'<small>None yet. Say "track meditation".</small>';
- $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}${t.due?` <small style="color:${!t.done&&t.due<Date.now()?'#ff9aa8':'#86a8e8'}">${new Date(t.due).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}</small>`:''}</span>${X('dtask',i)}</div>`).join('')||'<small>No tasks. Say "add task ...".</small>';
+ $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}${t.due?` <small style="color:${!t.done&&t.due<Date.now()?'#ff9aa8':'#86a8e8'}">${new Date(t.due).toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}</small>`:''}</span>${X('dtask',i)}</div>`).join('')||'<small>No tasks yet.</small>';
  $('widgets').innerHTML=S.widgets.map((w,i)=>`<div class="card wid"><h2>${w.title}</h2>${X('dwidget',i)}`+(w.type==='counter'?`<div style="font-size:36px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(x=>`<div class="row">${x}</div>`).join('')||'<small>empty</small>'):`<div style="font-size:14px">${w.text||'<small>empty</small>'}</div>`)+'</div>').join('');
- $('results').innerHTML=results.map((v,i)=>`<div class="res" data-act="pres" data-i="${i}"><img src="${v.thumb||''}" alt=""><div><b>${v.title}</b><br><small>${v.by||''}</small></div></div>`).join('')||'<small>Say "search YouTube for ..." and results appear here.</small>';
+ $('results').innerHTML=results.map((v,i)=>`<div class="res" data-act="pres" data-i="${i}"><img src="${v.thumb||''}" alt=""><div><b>${v.title}</b><br><small>${v.by||''}</small></div></div>`).join('')||'<small>Ask Claude to play something. Results appear here.</small>';
  $('mantras').innerHTML=S.links.map((u,i)=>`<div class="row"><span>🕉 ${S.names[u]||u}</span><span><button class="go" data-act="pman" data-i="${i}">▶</button> ${X('dman',i)}</span></div>`).join('')||'<small>No mantras yet. Say "add this to mantra list" while a video plays.</small>';
  $('saved').innerHTML=S.saved.map((v,i)=>`<div class="row"><span>⭐ ${v.title}</span><span><button class="go" data-act="psav" data-i="${i}">▶</button> ${X('dsaved',i)}</span></div>`).join('')||'<small>Nothing saved. Say "save this" while a video plays.</small>';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
@@ -513,7 +534,8 @@ async function startDevice(){
 $('go').onclick=async()=>{try{localStorage.setItem('comp_auto','1')}catch(e){}$('start').style.display='none';
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});setInterval(wl,60000);
- try{document.documentElement.requestFullscreen()}catch(e){}
+ try{document.documentElement.requestFullscreen()}catch(e){}try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
+document.addEventListener('pointerdown',()=>{if(!document.fullscreenElement){try{const r=document.documentElement.requestFullscreen();r&&r.catch&&r.catch(()=>{})}catch(e){}}},true);
  render();renderCal();tick();$('dim').style.opacity=S.dim;getWx();if(S.gon)setTimeout(()=>gConnect(true),1500);
  $('status').textContent='Controlled by Claude. Nothing listens on this tablet.';say('Ready. Claude controls me.')};
 try{if(localStorage.getItem('comp_auto')==='1')setTimeout(()=>$('go').click(),700)}catch(e){}
