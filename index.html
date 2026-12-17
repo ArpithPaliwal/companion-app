@@ -219,7 +219,7 @@ function playMantra(next){ if(!S.links.length)return say('Add a mantra link in s
  S.idx=next?(S.idx+1)%S.links.length:S.idx%S.links.length; save();
  const p=parse(S.links[S.idx]); if(p.list)yt.loadPlaylist({list:p.list,listType:'playlist'}); else if(p.vid)yt.loadVideoById(p.vid); else return say('That link did not look like YouTube.');
  yt.setVolume(S.vol); $('nowp').textContent='Playing mantra '+(S.idx+1)+' of '+S.links.length+(allNight?' (all night)':'');}
-function stopMantra(){vFull(false);allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
+function stopMantra(){ytWas=null;vFull(false);allNight=false;clearTimeout(sleepT);ready&&yt.stopVideo();$('nowp').textContent=''}
 function setVol(v){S.vol=Math.max(0,Math.min(100,v));save();ready&&yt.setVolume(S.vol);}
 function fadeStop(){let v=S.vol;const i=setInterval(()=>{v-=3;if(v<=0){clearInterval(i);stopMantra();ready&&yt.setVolume(S.vol);say('Mantra ended. Good night.')}else yt.setVolume(v)},500)}
 
@@ -255,7 +255,7 @@ async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
   results=(j.items||[]).filter(x=>x.url&&x.url.includes('v=')).slice(0,8).map(x=>({id:x.url.split('v=')[1].split('&')[0],title:x.title,by:x.uploaderName,thumb:x.thumbnail}));
   render();if(!results.length)return say('I found no videos for '+q);playResult(0)}
  catch(e){say('YouTube search is not reachable right now')}}
-function playResult(i){if(!results[i]||!ready)return;resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(sessionOn?Math.min(S.vol,12):S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;say('Playing '+v.title.slice(0,70))}
+function playResult(i){if(!results[i]||!ready)return;resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;say('Playing '+v.title.slice(0,70))}
 function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if(!S.saved.some(v=>v.id===nowPlaying.id))S.saved.push({id:nowPlaying.id,title:nowPlaying.title||nowPlaying.id});save();showTab('saved');say('Saved '+(nowPlaying.title||'this').slice(0,60))}
 function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
 async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
@@ -317,7 +317,7 @@ function claudePrompt(q){return 'Companion request, spoken to my wall tablet: "'
 function handoffClaude(q){
  if(S.key&&!S.offline&&S.askMode!=='app'){S.ask={id:Date.now().toString(36),q:q,ts:Date.now()};save();
   $('info').innerHTML='Asked Claude: <b>'+escH(q)+'</b><br><br><small>Waiting for the Jarvis page to answer...</small>';
-  showTab('ai');say('Asking Claude');setTimeout(syncNow,200);return}
+  showTab('ai');say('One moment');setTimeout(syncNow,200);return}
  const p=claudePrompt(q),web='https://claude.ai/new?q='+encodeURIComponent(p),intent='intent://claude.ai/new?q='+encodeURIComponent(p)+'#Intent;scheme=https;package=com.anthropic.claude;end';
  $('info').innerHTML='Asked Claude: <b>'+escH(q)+'</b><br><br>If Claude did not open by itself, tap: <a href="'+intent+'" style="color:#9be7ff;font-size:18px">Open Claude app</a><br><br><small>Prompt copied. Claude acts on this tablet through the Companion connector and speaks the result here.</small>';
  showTab('ai');try{navigator.clipboard.writeText(p)}catch(e){}
@@ -434,6 +434,7 @@ async function handle(c){
  if(m=c.match(/^(?:play|put on|listen to|watch|sing) (?:me )?(?:the |a |some )?(?:song |video |music )?(.+)/))return searchYT(m[1]);
  if(!snapped){const sn=snapWords(c);if(sn!==c){const r=new String(sn);r.__snapped=1;return handle(r)}}
  const open=S.tasks.filter(t=>!t.done).length;$('info').textContent='I did not understand: "'+c+'"\n\nTry: what are my tasks, add task X, play X, set alarm for 6 30 am, what is the weather, create counter X, run routine X, volume 30, bye.';
+ if(S.key&&!S.offline&&S.askMode!=='app')return handoffClaude(c);
  say('Sorry, I did not get that. You have '+open+' open task'+(open===1?'':'s')+'. Try asking about your tasks, alarms, widgets, or say play and a song name.');
 }
 
@@ -472,7 +473,11 @@ function mkRec(){try{vrec&&vrec.remove()}catch(e){}
   if(sessionOn){if(S.stt!=='google')onSessionText(t);return}
   if(wakeIn(t)){lastWake=Date.now();startSession(0,!stripWake(t.toLowerCase()));onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
-function duck(on){if(!ready)return;try{yt.setVolume(on?Math.min(S.vol,12):S.vol)}catch(e){}}
+let ytWas=null;
+function duck(on){if(!ready)return;try{
+ if(on){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const playing=yt.getPlayerState&&yt.getPlayerState()===1;ytWas=playing?{id:vid}:null;if(playing)yt.pauseVideo()}
+ else{yt.setVolume(S.vol);if(ytWas){const vid=(yt.getVideoData&&yt.getVideoData().video_id)||null;const st=yt.getPlayerState&&yt.getPlayerState();if(vid===ytWas.id&&st!==1&&st!==3)yt.playVideo();ytWas=null}}
+}catch(e){}}
 function startSession(ms,greet){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
  sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';if(greet)say('Yes boss');pump()}
 function pump(){if((engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
@@ -490,7 +495,7 @@ function onSessionText(t){const l=t.toLowerCase();$('heard').textContent='Heard:
  sessionEnd=Date.now()+40000;const cmd=stripWake(l);if(!cmd){$('status').textContent='Listening...';return}pend=(pend+' '+cmd).trim();clearTimeout(pendT);pendT=setTimeout(flushPend,1100)}
 function endSession(msg){if(!sessionOn)return;sessionOn=false;pend='';clearTimeout(pendT);try{speechSynthesis.cancel()}catch(e){}speaking=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
  setTimeout(()=>{vstate='idle';if(engine==='device'){mkRec();micCheck()}},700);$('status').textContent='Say '+S.wake+' to wake me'}
-setInterval(()=>{if(!sessionOn)return;const left=sessionEnd-Date.now();if(left<=0)return endSession('timeout');$('timer').textContent='LISTENING · '+Math.ceil(left/1000)+'s · say "bye '+S.wake+'" to stop';if(!capRun&&!speaking)pump()},500);
+setInterval(()=>{if(!sessionOn)return;const left=sessionEnd-Date.now();if(left<=0&&!S.ask)return endSession('timeout');if(left<=0)return;$('timer').textContent='LISTENING · '+Math.ceil(left/1000)+'s · say "bye '+S.wake+'" to stop';if(!capRun&&!speaking)pump()},500);
 async function wireMic(){try{vproc&&vproc.disconnect();vsrc&&vsrc.disconnect()}catch(e){}
  vstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:true,channelCount:1}});
  vsrc=vctx.createMediaStreamSource(vstream);vproc=vctx.createScriptProcessor(4096,1,1);

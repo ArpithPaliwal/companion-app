@@ -114,3 +114,6 @@ Update: Google listening (S.stt='google') is the default; the wake word answers 
 
 ## Full screen video
 Voice: "full screen" / "theater mode" / "make it bigger" (CSS theater mode on #player plus best-effort real fullscreen); "exit full screen" / "small screen" or the X button to leave; "watch <name>" = search, play, go full screen. Limit: a web app cannot run with the screen off or in the background; keep it in the foreground (split view or pop-up).
+
+## Two-app setup (ears + player here, face + brain in the Jarvis artifact)
+Wake word (Vosk) -> session starts -> any playing YouTube video is PAUSED (`duck(true)`, remembered in `ytWas`) -> command heard by Google STT -> built-in commands run locally (youtube, mantra, tasks...), anything unmatched is written to `S.ask` (via `handoffClaude`) for the Jarvis artifact, which answers with Claude and sends `say ...` / tablet commands back. When the session ends the paused video resumes automatically unless a new video started or you said stop. The session is kept alive while `S.ask` is pending. Limits: the artifact cannot be started or brought to the front by the tablet (dictation needs a tap), so keep it open next to Companion (split view / pop-up).
