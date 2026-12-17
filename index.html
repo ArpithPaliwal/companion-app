@@ -156,7 +156,7 @@ const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 if(!S.key)S.key='cmpD5K4xFicamQq7UErflKlbNeRBxvH3xiQPIC2POd7';
 async function tool(n,a){if(S.offline)throw new Error('offline');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null,listen:S.listen||null,hb:S.hb||null}}
+function cloudState(){return {msch:S.msch,tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol,ask:S.ask||null,listen:S.listen||null,hb:S.hb||null}}
 async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='Offline mode';return}if(!S.key){$('sync').textContent='⚠ add sync key';return}syncing=true;
  try{
   const r=await tool('companion_get',{});let ch=false;S.tomb=S.tomb||[];
@@ -167,18 +167,27 @@ async function syncNow(){if(syncing)return;if(S.offline){$('sync').textContent='
    if(!dirty)for(const k of ['widgets','alarms','reminders','routines','saved'])if(!(S[k]||[]).length&&(r[k]||[]).length){S[k]=r[k];ch=true}
    if(ch){localStorage.setItem('comp',JSON.stringify(S));render()}}
   if(dirty||ch){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
-  const box=await tool('companion_inbox',{});
-  if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(sessionOn)sessionEnd=Date.now()+40000;if(/^end session$/i.test(t)){endSession('bye')}else if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else{inboxMode=true;try{await handle(t.toLowerCase())}finally{inboxMode=false}}}
-   await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
   $('sync').textContent='Synced '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  }catch(e){$('sync').textContent='Sync offline'}
  syncing=false}
-setInterval(syncNow,2000);setInterval(()=>{if(sessionOn)syncNow()},1500);setTimeout(syncNow,1500);
+async function processBox(box){
+  for(const m of box){const t=m.text.trim();if(sessionOn)sessionEnd=Date.now()+40000;if(/^end session$/i.test(t)){endSession('bye')}else if(/^say /i.test(t)){say(t.slice(4));if(S.ask){S.ask=null;save();try{$('info').innerHTML='<b>Claude:</b> '+escH(t.slice(4))}catch(e){}}}else if(/^ops:/.test(t))applyOps(t.slice(4));else{inboxMode=true;try{await handle(t.toLowerCase())}finally{inboxMode=false}}}
+   await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
+let waitOk=true;
+async function inboxLoop(){for(;;){
+ if(S.offline||!S.key){await new Promise(r=>setTimeout(r,2000));continue}
+ try{const box=await tool(waitOk?'companion_wait':'companion_inbox',{});
+  if(Array.isArray(box)&&box.length)await processBox(box);
+  else if(!waitOk)await new Promise(r=>setTimeout(r,1000));
+  $('sync').textContent='Live '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+ catch(e){if(waitOk&&String(e.message)==='404')waitOk=false;await new Promise(r=>setTimeout(r,2500))}}}
+setTimeout(inboxLoop,800);
+setInterval(syncNow,4000);setTimeout(syncNow,1500);
 setInterval(()=>{if(S.ask&&Date.now()-S.ask.ts>120000){S.ask=null;save();say('Claude did not answer')}},5000);
 
 // ---- direct edits from Claude (companion_apply) ----
 function applyOps(j){let ops;try{ops=JSON.parse(j)}catch(e){return}
- const LISTS={tasks:'t',alarms:'label',reminders:'label',routines:'name',widgets:'title',saved:'title',links:null};
+ const LISTS={msch:'t',tasks:'t',alarms:'label',reminders:'label',routines:'name',widgets:'title',saved:'title',links:null};
  const sc={hb:v=>+v||0,wake:v=>String(v).toLowerCase().trim(),ntime:String,vol:v=>Math.max(0,Math.min(100,+v||0))};
  const nm=(x,k)=>String(k?x[k]:x).toLowerCase();
  for(const o of ops){try{const k=o.key;
@@ -208,6 +217,7 @@ function alarmCheck(){const d=new Date(),hm=d.toTimeString().slice(0,5),key=toda
  for(const a of S.alarms)if(a.t===hm&&a.fired!==key){a.fired=key;if(a.once)a.dead=true;ring(a.label||'Alarm');save()}
  S.alarms=S.alarms.filter(a=>!a.dead);
  for(const r of S.routines)if(r.t===hm&&r.fired!==key){r.fired=key;save();runRoutine(r)}
+ for(const m of (S.msch||[]))if(m.on!==false&&m.t===hm&&m.fired!==key){m.fired=key;save();mantraTime()}
  for(const r of S.reminders)if(r.ts<=Date.now()&&!r.dead){r.dead=true;ring(r.label||'Reminder');}
  if(S.reminders.some(r=>r.dead)){S.reminders=S.reminders.filter(r=>!r.dead);save()}}
 setInterval(alarmCheck,1000);
@@ -313,6 +323,10 @@ document.addEventListener('pointerdown',()=>{if(mutedFallback){try{yt.unMute();y
 function playResult(i){if(!results[i])return;if(!ready)return say('The player is still loading, try again in a few seconds.');resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;ensurePlay();say('Playing '+v.title.slice(0,70))}
 function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if(!S.saved.some(v=>v.id===nowPlaying.id))S.saved.push({id:nowPlaying.id,title:nowPlaying.title||nowPlaying.id});save();showTab('saved');say('Saved '+(nowPlaying.title||'this').slice(0,60))}
 function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
+async function mantraTime(){try{stopRing()}catch(e){}try{await handle('stop')}catch(e){}try{vFull(false)}catch(e){}
+ await new Promise(r=>setTimeout(r,700));if(!S.links.length)return say('Mantra time, but no mantra is added.');
+ say('Mantra time');await new Promise(r=>setTimeout(r,1800));playMantra();setTimeout(()=>vFull(true),3500)}
+function schedText(){return (S.msch||[]).length?(S.msch.map(m=>m.t+(m.on===false?' (off)':'')).join(', ')):'none'}
 async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
 
 // ---- Google Calendar + Tasks (OAuth in the browser; token kept in memory only) ----
@@ -426,6 +440,14 @@ async function handle(c){
  if(m=c.match(/^(?:fast )?(?:forward|skip|skip ahead|skip forward|ahead|seek forward|go forward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1))}
  if(m=c.match(/^(?:rewind|back|backward|skip back|go back|seek back|seek backward)(?: (?:by )?([0-9]+) ?(second|sec|minute|min)s?)?$/)){return seekBy(-(+(m[1]||10)*(m[2]&&m[2][0]==='m'?60:1)))}
  if(/^(?:restart|from the start|from start|replay)$/.test(c)){try{yt.seekTo(0,true);yt.playVideo()}catch(e){}return say('From the start')}
+
+ if(/^mantra now$|^start (?:the )?mantra now$/.test(c))return mantraTime();
+ if(m=c.match(/^(?:mantra schedule|schedule mantra|mantra time|mantra at|mantra every day at) ?(add|remove|delete|off|on)? ?(?:at )?([0-9]{1,2})(?:[: ]([0-9]{2}))? ?(a m|p m|am|pm)?$/)){S.msch=S.msch||[];const tm=m[4]?to24(m[2],m[3],m[4]):String(m[2]).padStart(2,'0')+':'+(m[3]||'00');
+  if(m[1]==='remove'||m[1]==='delete'){S.msch=S.msch.filter(x=>x.t!==tm);save();return say('Removed mantra time '+tm)}
+  if(m[1]==='off'||m[1]==='on'){S.msch.forEach(x=>{if(x.t===tm)x.on=m[1]==='on'});save();return say('Mantra at '+tm+' is '+m[1])}
+  if(!S.msch.some(x=>x.t===tm))S.msch.push({t:tm,on:true});S.msch.sort((a,b)=>a.t<b.t?-1:1);save();return say('Mantra will start every day at '+tm)}
+ if(/^(?:mantra schedule|schedule mantra) (?:clear|remove all|delete all|cancel)$/.test(c)){S.msch=[];save();return say('Mantra schedule cleared')}
+ if(/^(?:mantra schedule|schedule mantra|when is (?:the )?mantra|mantra times?)(?: list)?$/.test(c))return say('Mantra schedule: '+schedText());
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();

@@ -52,6 +52,8 @@ input{width:100%}
  <section class="card"><h2>Player</h2><div class="grid" id="quick"></div></section>
  <section class="card"><h2>Say or type a command</h2>
   <div class="row"><input id="cmd" placeholder="e.g. watch om namah shivaya" autocomplete="off"><button id="send" type="button">Send</button></div></section>
+ <section class="card"><h2>Mantra schedule <small style="letter-spacing:0;color:#86a8e8">stops everything and plays mantra</small></h2><div id="msch" class="empty">loading…</div>
+  <div class="row"><input id="mtime" type="time" value="06:00"><button id="madd" type="button">Add time</button><button id="mnow" type="button">Play now</button></div></section>
  <section class="card"><h2>Tasks <small id="tcount" style="letter-spacing:0;color:#86a8e8"></small></h2><div id="tasks" class="empty">loading…</div>
   <div class="row"><input id="newtask" placeholder="New task" autocomplete="off"><button id="addtask" type="button">Add</button></div></section>
  <section class="card"><h2>Habits</h2><div id="habits" class="empty">loading…</div>
@@ -66,6 +68,7 @@ let KEY=localStorage.getItem('rkey')||'';
 (function(){const m=location.hash.match(/key=([^&]+)/);if(m){KEY=decodeURIComponent(m[1]);localStorage.setItem('rkey',KEY);history.replaceState(null,'',location.pathname)}
  if(!KEY){try{KEY=(JSON.parse(localStorage.getItem('comp')||'{}').key)||''}catch(e){}}if(!KEY)KEY=DEFAULT_KEY})();
 async function tool(n,a){if(!KEY)throw new Error('no key');const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+KEY,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
+let mlist=[];
 const today=()=>new Date().toLocaleDateString('en-CA');
 function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
 
@@ -85,6 +88,7 @@ $('cmd').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
 async function load(){try{const s=await tool('companion_get',{});$('conn').textContent='connected';
   const ts=(s.tasks||[]);$('tcount').textContent=ts.filter(t=>!t.done).length+' open';
   $('tasks').className='';$('tasks').innerHTML=ts.map((t,i)=>'<div class="item'+(t.done?' done':'')+'" data-t="'+encodeURIComponent(t.t)+'"><span class="b">'+(t.done?'✓':'')+'</span>'+esc(t.t)+(t.due?'<small>'+esc(String(t.due).slice(0,10))+'</small>':'')+'</div>').join('')||'<span class="empty">No tasks.</span>';
+  mlist=(s.msch||[]);$('msch').className='';$('msch').innerHTML=mlist.map(m=>'<div class="item'+(m.on===false?' done':'')+'" data-m="'+m.t+'"><span class="b">'+(m.on===false?'':'✓')+'</span>every day '+m.t+'<small data-del="'+m.t+'" style="font-size:20px;padding:0 6px">✕</small></div>').join('')||'<span class="empty">No mantra times set.</span>';
   const tr=s.trackers||{};$('habits').className='';$('habits').innerHTML=Object.entries(tr).map(([k,v])=>'<div class="item'+(v[today()]?' done':'')+'" data-h="'+encodeURIComponent(k)+'"><span class="b">'+(v[today()]?'✓':'')+'</span>'+esc(k)+'<small>'+streak(v)+' day streak</small></div>').join('')||'<span class="empty">No habits yet.</span>'}
  catch(e){$('conn').textContent=KEY?'offline':'no key'}}
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -92,7 +96,11 @@ $('tasks').onclick=async e=>{const r=e.target.closest('[data-t]');if(!r||r.class
 $('habits').onclick=async e=>{const r=e.target.closest('[data-h]');if(!r||r.classList.contains('done'))return;await tool('companion_tracker_mark',{name:decodeURIComponent(r.dataset.h)}).catch(()=>{});load()};
 $('addtask').onclick=async()=>{const v=$('newtask').value.trim();if(!v)return;$('newtask').value='';await tool('companion_task_add',{title:v}).catch(()=>{});load()};
 $('addhabit').onclick=async()=>{const v=$('newhabit').value.trim();if(!v)return;$('newhabit').value='';await tool('companion_tracker_mark',{name:v}).catch(()=>{});load()};
-load();setInterval(load,10000);
+$('msch').onclick=async e=>{const d=e.target.closest('[data-del]');if(d){await send('mantra schedule remove '+d.dataset.del);setTimeout(load,900);setTimeout(load,3500);return}
+ const r=e.target.closest('[data-m]');if(r){const m=mlist.find(x=>x.t===r.dataset.m);await send('mantra schedule '+(m&&m.on===false?'on ':'off ')+r.dataset.m);setTimeout(load,900);setTimeout(load,3500)}};
+$('madd').onclick=async()=>{const v=$('mtime').value;if(!v)return;await send('mantra schedule add '+v);setTimeout(load,900);setTimeout(load,3500)};
+$('mnow').onclick=()=>send('mantra now');
+load();setInterval(load,6000);
 
 // ---- listening: starts only when you press the button ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
