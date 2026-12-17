@@ -72,3 +72,11 @@ Settings > Gemini API key (free from aistudio.google.com/apikey, stored only in 
 
 ## Installable app (PWA)
 `manifest.webmanifest` (fullscreen, landscape), `sw.js` (network first, caches vosk files and icons for offline start), icons 192/512. On the tablet: open the site in Chrome, menu > Install app (Add to Home screen), then launch from the home screen: no browser bars. It is still a web app: it cannot control other Android apps. Whole-tablet control needs a native wrapper (Capacitor/TWA APK) plus an Android AccessibilityService or Tasker/AutoInput bridge, not built yet.
+
+## Session listening, routines, YouTube (latest)
+- After the wake word a 40s listening session starts (`startSession`): continuous cloud recognition, timer resets on every command, ends on "bye <wake word>" or timeout (`endSession`). Music volume ducks to 12 during a session (`duck`). Wake detection (Vosk) keeps running while music plays.
+- Cards are tappable too: every task, tracker, widget, alarm, routine, saved video and mantra has a red cross (`data-act="d..."`, one delegated click handler), tasks/trackers toggle on tap, results/mantras/saved play on tap.
+- Routines `S.routines [{name,t,steps:[command text],fired}]`: fire at time via `alarmCheck`, each step runs through `handle()` 1.8s apart. Voice: create routine night at 9 pm, add step play mantra to routine night, run/delete routine.
+- YouTube stays inside the app: `searchYT` uses the keyless Piped API (https://api.piped.private.coffee, CORS ok; other Piped/Invidious hosts failed CORS) and plays through the IFrame player. `nowPlaying` is set from `yt.getVideoData()` on state 1, so "save this" (-> `S.saved`) and "add this to mantra list" (-> `S.links` + `S.names`) know what is playing. "open youtube" then the next utterance is the search.
+- `initYT` is polled (500ms) because the IFrame API callback can fire before the main script defines it.
+- Limits: a web app cannot run when the tablet screen is off, cannot come to the front over other apps, and cannot drive other Android apps. For that, build the native wrapper described under Installable app.

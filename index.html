@@ -7,65 +7,82 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Companion</title>
 <style>
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;color:#dfe9ff;font-family:system-ui,sans-serif;overflow:hidden;background:radial-gradient(1200px 800px at 50% 45%,#0a2a7a 0%,#06143a 45%,#02040d 100%)}
+body{margin:0;color:#e3edff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;background:radial-gradient(1300px 900px at 50% 40%,#0b2f8a 0%,#071a4a 42%,#02040d 100%)}
 canvas#bg{position:fixed;inset:0;z-index:0}
-#wrap{position:relative;z-index:1;height:100vh;display:grid;grid-template-columns:1fr 1.1fr 1fr;grid-template-rows:auto 1fr auto;gap:14px;padding:14px}
-.card{background:rgba(20,50,130,.28);border:1px solid rgba(120,170,255,.28);backdrop-filter:blur(14px);border-radius:18px;padding:12px 14px;box-shadow:0 0 24px rgba(60,120,255,.18) inset,0 0 18px rgba(40,100,255,.12);overflow:auto}
-h2{margin:0 0 6px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#7fb0ff}
-#top{grid-column:1/4;display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
-#clock{font-size:20px;font-weight:500;color:#aecbff}
-#date{color:#7fa3e6;font-size:14px}
-#center{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px}
-#status{font-size:22px;color:#9be7ff;text-shadow:0 0 14px #3aa0ff;min-height:30px}
-#heard{color:#7fa3e6;min-height:22px;font-size:14px}
-#lcol{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:14px;min-height:0}
-#rcol{grid-column:3;grid-row:2;display:flex;flex-direction:column;gap:14px;min-height:0}
-#bottom{grid-column:1/4;grid-row:3;display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
-#player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:12px;overflow:hidden;background:#000}
-#info{white-space:pre-wrap;font-size:15px;line-height:1.45;max-height:26vh;overflow:auto;color:#cfe2ff}
-.row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(120,170,255,.15);font-size:15px}
-button,input,textarea{background:rgba(30,60,150,.5);color:#dfe9ff;border:1px solid rgba(120,170,255,.4);border-radius:10px;padding:8px 12px;font-size:15px}
+#wrap{position:relative;z-index:1;height:100vh;display:grid;grid-template-columns:1fr 1.05fr 1.15fr;grid-template-rows:auto 1fr auto;gap:12px;padding:12px}
+.card{background:linear-gradient(160deg,rgba(40,90,210,.26),rgba(12,30,90,.34));border:1px solid rgba(130,180,255,.3);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:20px;padding:12px 14px;box-shadow:0 0 28px rgba(60,130,255,.16) inset,0 8px 30px rgba(0,10,50,.35);overflow:auto;min-height:0}
+h2{margin:0 0 8px;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#83b6ff;font-weight:600}
+#top{grid-column:1/4;display:flex;justify-content:space-between;align-items:center;padding:8px 18px}
+#clock{font-size:20px;font-weight:600;color:#b9d4ff}#date{color:#86a8e8;font-size:14px}#sync{color:#6f93d6;font-size:12px}
+#center{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;gap:8px;min-height:0;padding-bottom:6px}
+#status{font-size:22px;color:#a6ecff;text-shadow:0 0 16px #3aa0ff;min-height:30px;max-width:95%}
+#heard{color:#7fa3e6;min-height:20px;font-size:13px}
+#timer{color:#7be0ff;font-size:13px;min-height:18px;letter-spacing:.1em}
+#widgets{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-height:32vh;overflow:auto;width:100%}
+#lcol,#rcol{display:flex;flex-direction:column;gap:12px;min-height:0}#lcol{grid-column:1;grid-row:2}#rcol{grid-column:3;grid-row:2}
+#bottom{grid-column:1/4;grid-row:3;display:grid;grid-template-columns:1.3fr 1fr;gap:12px}
+#player{aspect-ratio:16/9;width:100%;max-height:30vh;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 0 22px rgba(60,130,255,.3)}
+#nowp{margin-top:6px;color:#86a8e8;font-size:13px;min-height:18px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(130,180,255,.14);font-size:15px}
+.row small{color:#86a8e8}
+.x{background:rgba(255,90,110,.16);border:1px solid rgba(255,120,140,.4);color:#ff9aa8;border-radius:50%;width:28px;height:28px;padding:0;font-size:16px;line-height:1;flex:none;cursor:pointer}
+.go{background:rgba(70,150,255,.25);border:1px solid rgba(140,200,255,.5);color:#bfe3ff;border-radius:50%;width:28px;height:28px;padding:0;font-size:12px;flex:none;cursor:pointer}
+.chk{cursor:pointer}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button{padding:6px 12px;font-size:13px;border-radius:999px}
+.tabs button.on{background:#2f6bff;box-shadow:0 0 14px #2f6bff}
+.pane{display:none}.pane.on{display:block}
+.res{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(130,180,255,.14);cursor:pointer}
+.res img{width:84px;height:48px;object-fit:cover;border-radius:8px;flex:none}
+.res div{font-size:13px;line-height:1.25}
+.wid{min-width:120px;max-width:200px;text-align:left;position:relative;padding-top:14px}
+.wid .x{position:absolute;top:6px;right:6px;width:22px;height:22px;font-size:13px}
+#info{white-space:pre-wrap;font-size:15px;line-height:1.45;color:#d3e4ff}
+button,input,textarea{background:rgba(35,70,170,.5);color:#e3edff;border:1px solid rgba(130,180,255,.4);border-radius:10px;padding:8px 12px;font-size:15px;font-family:inherit}
 input{width:100%;margin:4px 0}
-details summary{cursor:pointer;color:#7fb0ff}
-#start{position:fixed;inset:0;background:radial-gradient(circle,#0a2a7a,#02040d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;font-size:26px}
-#start button{font-size:22px;padding:16px 40px;background:#2f6bff;box-shadow:0 0 30px #2f6bff}
-@media(max-width:800px){#wrap{grid-template-columns:1fr;overflow:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}body{overflow:auto}}
+details summary{cursor:pointer;color:#83b6ff}
+#start{position:fixed;inset:0;background:radial-gradient(circle,#0b2f8a,#02040d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:9;font-size:28px;letter-spacing:.08em}
+#start button{font-size:22px;padding:16px 44px;background:#2f6bff;box-shadow:0 0 34px #2f6bff;border-radius:999px}
+@media(max-width:800px){#wrap{grid-template-columns:1fr;overflow:auto;height:auto}body{overflow:auto}#top,#bottom,#center,#lcol,#rcol{grid-column:1;grid-row:auto}#center{min-height:40vh}}
 </style></head><body>
 <canvas id="bg"></canvas>
 <div id="ring" style="display:none;position:fixed;inset:0;z-index:8;background:radial-gradient(circle,#1a3fa8e6,#02040df2);flex-direction:column;align-items:center;justify-content:center;gap:18px"><div id="ringtxt" style="font-size:34px;color:#9be7ff;text-shadow:0 0 20px #3aa0ff;text-align:center"></div><div style="display:flex;gap:16px"><button id="rstop" style="font-size:24px;padding:18px 38px;background:#2f6bff">Stop</button><button id="rsnz" style="font-size:24px;padding:18px 38px">Snooze 5 min</button></div></div>
-<div id="start"><div>Companion</div><button id="go">Tap to wake</button><div style="font-size:14px;color:#8fb0ee">One tap allows mic, sound and keeps the screen awake</div></div>
+<div id="start"><div>COMPANION</div><button id="go">Tap to wake</button><div style="font-size:13px;color:#8fb0ee;letter-spacing:0">One tap allows the mic, sound and keeps the screen awake</div></div>
 <div id="wrap">
- <div id="top" class="card"><span id="clock">--:--</span><span id="sync" style="color:#7fa3e6;font-size:13px"></span><span id="date"></span></div>
+ <div id="top" class="card"><span id="clock">--:--</span><span id="sync"></span><span id="date"></span></div>
  <div id="lcol">
+  <div class="card"><h2>Routines and alarms</h2><div id="routines"></div></div>
   <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
   <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
  </div>
- <div id="center"><div id="status">Idle</div><div id="heard"></div><div id="widgets" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px"></div></div>
+ <div id="center"><div id="widgets"></div><div id="status">Idle</div><div id="heard"></div><div id="timer"></div></div>
  <div id="rcol">
-  <div class="card"><h2>Mantra</h2><div id="player"></div><div id="nowp" style="margin-top:6px;color:#7fa3e6;font-size:13px"></div></div>
-  <div class="card" style="flex:1"><h2>AI</h2><div id="info">Ask me anything: say my wake word, then your question.</div></div>
+  <div class="card"><h2>Now playing</h2><div id="player"></div><div id="nowp"></div></div>
+  <div class="card" style="flex:1"><div class="tabs"><button data-act="tab" data-v="results" class="on">YouTube</button><button data-act="tab" data-v="mantras">Mantras</button><button data-act="tab" data-v="saved">Saved</button><button data-act="tab" data-v="ai">AI</button></div>
+   <div class="pane on" id="pane-results"><div id="results"></div></div><div class="pane" id="pane-mantras"><div id="mantras"></div></div><div class="pane" id="pane-saved"><div id="saved"></div></div><div class="pane" id="pane-ai"><div id="info">Ask me anything: say my wake word, then your question.</div></div></div>
  </div>
  <div id="bottom">
-  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0">"set alarm for 6 30 am" · "remind me in 10 minutes to stretch" · "snooze" · "create counter water" · "add one to water" · "create list groceries" · "add milk to groceries" · "create note ideas" · "write call dad in ideas" · "copy a YouTube link, then say add mantra om namah" · "play om namah" · "set night prompt to 9 30 pm" · "track meditation" · "I did meditation" · "add task call mom" · "play mantra" · "volume 40" · "sleep timer 30 minutes" · "play all night" · "tell me about Kailash" · "quote" · "set wake word to Jarvis"</div></div>
-  <div class="card"><details><summary>Settings</summary>
+  <div class="card"><h2>Try saying</h2><div style="font-size:13px;color:#9bb8f0;line-height:1.5">"Jarvis, search YouTube for om namah shivaya" · "save this" · "add this to mantra list" · "play saved ..." · "create routine night at 9 pm" · "add step play mantra to routine night" · "set alarm for 6 30 am" · "remind me in 10 minutes to stretch" · "create counter water" · "add milk to groceries" · "volume 40" · "sleep timer 30 minutes" · "bye Jarvis" to end</div></div>
+  <div class="card"><details><summary>Settings (everything can be done by voice)</summary>
    Wake word <input id="wake">
-   Gemini API key (free, from aistudio.google.com/apikey: powers AI answers)<input id="gem" type="password">
-   Sync key (your Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
+   Gemini API key (free, from aistudio.google.com/apikey)<input id="gem" type="password">
+   Sync key (Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
    Night prompt time <input id="ntime" type="time">
-   AI helper URL (optional, used only when no built in command matches)<input id="ai">
+   AI helper URL (optional)<input id="ai">
    Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
    <button id="save">Save</button>
-   <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Namaste, Guru, Hey Buddy, Computer</div>
+   <div style="color:#7fa3e6;font-size:12px;margin-top:6px">Wake ideas: Jarvis, Friday, Hey Buddy, Guru, Hey Hermes</div>
   </details></div>
  </div>
 </div>
+
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const $=id=>document.getElementById(id);
-let ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
-const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
+let sessionOn=false,sessionEnd=0,capRun=false,nowPlaying=null,results=[],resIdx=0,ytAsk=false,tab='results',ringing=null,ringIv=null,ringSay=null,thinking=false,dirty=false,yt,ready=false,allNight=false,sleepT=null,awakeUntil=0,awaitYes=0,lastPromptDay='',speaking=false,rec;
+const S=Object.assign({engine:'device',wake:'jarvis',ntime:'22:00',links:[],names:{},widgets:[],alarms:[],reminders:[],routines:[],saved:[],trackers:{},tasks:[],vol:60,idx:0},JSON.parse(localStorage.getItem('comp')||'{}'));
 
 const cv=$('bg'),cx=cv.getContext('2d');let W,H,pts=[];
 function rs(){W=cv.width=innerWidth;H=cv.height=innerHeight;pts=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3}))}
@@ -74,7 +91,7 @@ function draw(t){cx.clearRect(0,0,W,H);
  for(const p of pts){p.x=(p.x+p.vx+W)%W;p.y=(p.y+p.vy+H)%H}
  for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(d<140){cx.strokeStyle='rgba(90,160,255,'+(.25*(1-d/140))+')';cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}
  for(const p of pts){cx.fillStyle='rgba(140,200,255,.7)';cx.beginPath();cx.arc(p.x,p.y,1.6,0,7);cx.fill()}
- const act=thinking?1.9+Math.sin(t/200)*.2:speaking?1.6:(Date.now()<awakeUntil||Date.now()<awaitYes?1.3:1),r=(70+Math.sin(t/600)*8)*act,x=W/2,y=H*0.45;
+ const act=thinking?1.9+Math.sin(t/200)*.2:speaking?1.6:(sessionOn||Date.now()<awakeUntil||Date.now()<awaitYes?1.3:1),r=(70+Math.sin(t/600)*8)*act,x=W/2,y=H*0.36;
  for(let k=4;k>0;k--){const g=cx.createRadialGradient(x,y,0,x,y,r*k*1.3);g.addColorStop(0,'rgba(80,190,255,'+(.5/k)+')');g.addColorStop(1,'rgba(20,60,200,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r*k*1.3,0,7);cx.fill()}
  cx.strokeStyle='rgba(160,230,255,.8)';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,r*.6,0,7);cx.stroke();
  requestAnimationFrame(draw)}
@@ -84,20 +101,20 @@ const save=()=>{localStorage.setItem('comp',JSON.stringify(S));dirty=true};
 const today=()=>new Date().toLocaleDateString('en-CA');
 
 
-function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}catch(e){}
+function say(t){ $('status').textContent=t; speaking=true; try{rec&&rec.abort()}catch(e){} try{capRec&&capRec.abort()}catch(e){}
  const u=new SpeechSynthesisUtterance(t); u.onend=u.onerror=()=>{speaking=false}; speechSynthesis.cancel(); speechSynthesis.speak(u);}
 
 // ---- cloud sync + MCP bridge (Learning Galaxy API) ----
 const API='https://learning-galaxy-arpit.netlify.app/api/v1/tools/';
 async function tool(n,a){const r=await fetch(API+n,{method:'POST',headers:{Authorization:'Bearer '+S.key,'content-type':'application/json'},body:JSON.stringify(a||{})});if(!r.ok)throw new Error(r.status);const j=await r.json();return j.result!==undefined?j.result:j}
 let syncing=false;const _save=()=>localStorage.setItem('comp',JSON.stringify(S));
-function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,wake:S.wake,ntime:S.ntime,vol:S.vol}}
+function cloudState(){return {tasks:S.tasks,trackers:S.trackers,links:S.links,names:S.names,widgets:S.widgets,alarms:S.alarms,reminders:S.reminders,routines:S.routines,saved:S.saved,wake:S.wake,ntime:S.ntime,vol:S.vol}}
 async function syncNow(){if(!S.key||syncing)return;syncing=true;
  try{
   if(dirty){dirty=false;await tool('companion_save',{state:JSON.stringify(cloudState())})}
   else{const r=await tool('companion_get',{});
-   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets,S.alarms,S.reminders]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[],r.alarms||[],r.reminders||[]]);
-    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];S.alarms=r.alarms||[];S.reminders=r.reminders||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
+   if(r&&r.tasks){const a=JSON.stringify([S.tasks,S.trackers,S.links,S.names,S.widgets,S.alarms,S.reminders,S.routines,S.saved]),b=JSON.stringify([r.tasks,r.trackers||{},r.links||[],r.names||{},r.widgets||[],r.alarms||[],r.reminders||[],r.routines||[],r.saved||[]]);
+    if(a!==b){S.tasks=r.tasks;S.trackers=r.trackers||{};S.links=r.links||[];S.names=r.names||{};S.widgets=r.widgets||[];S.alarms=r.alarms||[];S.reminders=r.reminders||[];S.routines=r.routines||[];S.saved=r.saved||[];if(r.wake)S.wake=r.wake;if(r.ntime)S.ntime=r.ntime;_save();render()}}}
   const box=await tool('companion_inbox',{});
   if(Array.isArray(box)&&box.length){for(const m of box){const t=m.text.trim();if(/^say /i.test(t))say(t.slice(4));else await handle(t.toLowerCase())}
    await tool('companion_inbox_ack',{ids:box.map(m=>m.id)})}
@@ -116,6 +133,7 @@ $('rstop').onclick=()=>stopRing();$('rsnz').onclick=()=>snooze(5);
 function alarmCheck(){const d=new Date(),hm=d.toTimeString().slice(0,5),key=today()+hm;
  for(const a of S.alarms)if(a.t===hm&&a.fired!==key){a.fired=key;if(a.once)a.dead=true;ring(a.label||'Alarm');save()}
  S.alarms=S.alarms.filter(a=>!a.dead);
+ for(const r of S.routines)if(r.t===hm&&r.fired!==key){r.fired=key;save();runRoutine(r)}
  for(const r of S.reminders)if(r.ts<=Date.now()&&!r.dead){r.dead=true;ring(r.label||'Reminder');}
  if(S.reminders.some(r=>r.dead)){S.reminders=S.reminders.filter(r=>!r.dead);save()}}
 setInterval(alarmCheck,1000);
@@ -123,21 +141,44 @@ function to24(h,mi,ap){h=+h;ap=(ap||'').replace(' ','');if(ap==='pm'&&h<12)h+=12
 
 function tick(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
  $('date').textContent=d.toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
- if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');const iv=setInterval(()=>{if(!speaking){clearInterval(iv);if(engine==='device')setTimeout(captureOnce,400)}},500)}
+ if(d.toTimeString().slice(0,5)===S.ntime&&lastPromptDay!==today()){lastPromptDay=today();awaitYes=Date.now()+90000;say('Good evening. Shall I start the background mantra?');const iv=setInterval(()=>{if(!speaking){clearInterval(iv);if(engine==='device')setTimeout(()=>startSession(25000),400)}},500)}
 }
 setInterval(tick,1000);
 
 function streak(t){let n=0,d=new Date();if(!t[today()])d.setDate(d.getDate()-1);while(t[d.toLocaleDateString('en-CA')]){n++;d.setDate(d.getDate()-1)}return n}
 function render(){
- $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span>${v[today()]?'✅':'⬜'} ${k}</span><span>${streak(v)} day streak</span></div>`).join('')||'None yet. Say "track meditation".';
- $('tasks').innerHTML=S.tasks.map(t=>`<div class="row"><span>${t.done?'✅':'⬜'} ${t.t}</span></div>`).join('')||'No tasks.';
- $('widgets').innerHTML=S.widgets.map(w=>`<div class="card" style="min-width:130px;max-width:220px;text-align:left"><h2>${w.title}</h2>`+(w.type==='counter'?`<div style="font-size:38px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(i=>`<div class="row">${i}</div>`).join('')||'<i>empty</i>'):`<div style="font-size:14px">${w.text||'<i>empty</i>'}</div>`)+'</div>').join('');
+ const X=(act,i,k)=>`<button class="x" data-act="${act}" data-i="${i}" data-k="${k||''}" aria-label="delete">×</button>`;
+ const alarms=S.alarms.map((a,i)=>`<div class="row"><span>⏰ ${a.t} <small>${a.label}</small></span>${X('dalarm',i)}</div>`).join('');
+ const rem=S.reminders.map((r,i)=>`<div class="row"><span>🔔 ${new Date(r.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} <small>${r.label}</small></span>${X('drem',i)}</div>`).join('');
+ const rts=S.routines.map((r,i)=>`<div class="row" style="align-items:flex-start"><span>🔁 <b>${r.name}</b> <small>at ${r.t}</small><br><small>${r.steps.length?r.steps.join(' → '):'no steps yet, say: add step play mantra to routine '+r.name}</small></span>${X('droutine',i)}</div>`).join('');
+ $('routines').innerHTML=`<div class="row"><span>🌙 Night mantra prompt <small>${S.ntime}</small></span></div>`+rts+alarms+rem;
+ $('trackers').innerHTML=Object.entries(S.trackers).map(([k,v])=>`<div class="row"><span class="chk" data-act="tmark" data-k="${k}">${v[today()]?'✅':'⬜'} ${k}</span><span><small>${streak(v)} day streak</small> ${X('dtracker',0,k)}</span></div>`).join('')||'<small>None yet. Say "track meditation".</small>';
+ $('tasks').innerHTML=S.tasks.map((t,i)=>`<div class="row"><span class="chk" data-act="ttask" data-i="${i}">${t.done?'✅':'⬜'} ${t.t}</span>${X('dtask',i)}</div>`).join('')||'<small>No tasks. Say "add task ...".</small>';
+ $('widgets').innerHTML=S.widgets.map((w,i)=>`<div class="card wid"><h2>${w.title}</h2>${X('dwidget',i)}`+(w.type==='counter'?`<div style="font-size:36px;color:#9be7ff">${w.value}</div>`:w.type==='list'?(w.items.map(x=>`<div class="row">${x}</div>`).join('')||'<small>empty</small>'):`<div style="font-size:14px">${w.text||'<small>empty</small>'}</div>`)+'</div>').join('');
+ $('results').innerHTML=results.map((v,i)=>`<div class="res" data-act="pres" data-i="${i}"><img src="${v.thumb||''}" alt=""><div><b>${v.title}</b><br><small>${v.by||''}</small></div></div>`).join('')||'<small>Say "search YouTube for ..." and results appear here.</small>';
+ $('mantras').innerHTML=S.links.map((u,i)=>`<div class="row"><span>🕉 ${S.names[u]||u}</span><span><button class="go" data-act="pman" data-i="${i}">▶</button> ${X('dman',i)}</span></div>`).join('')||'<small>No mantras yet. Say "add this to mantra list" while a video plays.</small>';
+ $('saved').innerHTML=S.saved.map((v,i)=>`<div class="row"><span>⭐ ${v.title}</span><span><button class="go" data-act="psav" data-i="${i}">▶</button> ${X('dsaved',i)}</span></div>`).join('')||'<small>Nothing saved. Say "save this" while a video plays.</small>';
+ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
+ document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+tab));
  $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gem').value=S.gemini||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
 }
+function showTab(t){tab=t;render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,k=b.dataset.k;
+ if(a==='tab')return showTab(b.dataset.v);
+ if(a==='pres')return playResult(i);
+ if(a==='pman'){S.idx=i;save();playMantra();return}
+ if(a==='psav'){const v=S.saved[i];if(v&&ready){yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title}}return}
+ if(a==='dtask')S.tasks.splice(i,1);else if(a==='ttask')S.tasks[i].done=!S.tasks[i].done;
+ else if(a==='dtracker')delete S.trackers[k];else if(a==='tmark'){const v=S.trackers[k];if(v[today()])delete v[today()];else v[today()]=true}
+ else if(a==='dwidget')S.widgets.splice(i,1);else if(a==='dalarm')S.alarms.splice(i,1);else if(a==='drem')S.reminders.splice(i,1);
+ else if(a==='droutine')S.routines.splice(i,1);else if(a==='dsaved')S.saved.splice(i,1);
+ else if(a==='dman'){const u=S.links[i];S.links.splice(i,1);delete S.names[u]}
+ save();render()});
 $('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gemini=$('gem').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
-window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true)}}})};
+function initYT(){if(yt)return;yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true);if(e.data===1){try{const v=yt.getVideoData();if(v&&v.video_id){nowPlaying={id:v.video_id,title:v.title||''};$('nowp').textContent='▶ '+(v.title||'')}}catch(_){}}}}})}
+window.onYouTubeIframeAPIReady=initYT;const ytWait=setInterval(()=>{if(yt)return clearInterval(ytWait);if(window.YT&&YT.Player)initYT()},500);
 function playMantra(next){ if(!S.links.length)return say('Add a mantra link in settings first.'); if(!ready)return say('Player is still loading.');
  S.idx=next?(S.idx+1)%S.links.length:S.idx%S.links.length; save();
  const p=parse(S.links[S.idx]); if(p.list)yt.loadPlaylist({list:p.list,listType:'playlist'}); else if(p.vid)yt.loadVideoById(p.vid); else return say('That link did not look like YouTube.');
@@ -167,8 +208,20 @@ async function askAI(q){thinking=true;awakeUntil=Date.now()+60000;$('status').te
   thinking=false;awakeUntil=0;say('That took too long. Try again in a moment.')
  }catch(e){thinking=false;awakeUntil=0;say('I could not reach my brain.')}}
 
+// ---- YouTube search / save / routines ----
+async function searchYT(q){say('Searching YouTube for '+q);showTab('results');
+ try{const r=await fetch('https://api.piped.private.coffee/search?q='+encodeURIComponent(q)+'&filter=videos');const j=await r.json();
+  results=(j.items||[]).filter(x=>x.url&&x.url.includes('v=')).slice(0,8).map(x=>({id:x.url.split('v=')[1].split('&')[0],title:x.title,by:x.uploaderName,thumb:x.thumbnail}));
+  render();if(!results.length)return say('I found no videos for '+q);playResult(0)}
+ catch(e){say('YouTube search is not reachable right now')}}
+function playResult(i){if(!results[i]||!ready)return;resIdx=i;const v=results[i];yt.loadVideoById(v.id);yt.setVolume(sessionOn?Math.min(S.vol,12):S.vol);nowPlaying={id:v.id,title:v.title};$('nowp').textContent='▶ '+v.title;say('Playing '+v.title.slice(0,70))}
+function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if(!S.saved.some(v=>v.id===nowPlaying.id))S.saved.push({id:nowPlaying.id,title:nowPlaying.title||nowPlaying.id});save();showTab('saved');say('Saved '+(nowPlaying.title||'this').slice(0,60))}
+function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
+async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
+
 async function handle(c){
  c=c.toLowerCase().replace(/[.,!?]/g,'').trim(); let m;
+ if(ytAsk){ytAsk=false;if(!/^(cancel|never ?mind|stop)/.test(c))return searchYT(c)}
  if(/^(yes|yeah|yep|sure|ok|okay|haan|ha|start)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;playMantra();return say('Starting the mantra. Want it all night, or should I stop after a while?')}
  if(/^(no|nope|nahi|not now)\b/.test(c)&&Date.now()<awaitYes){awaitYes=0;return say('Okay. Good night.')}
  if(m=c.match(/set (?:the )?wake ?word to (.+)/)){S.wake=m[1];save();render();return say('Wake word is now '+m[1])}
@@ -189,6 +242,22 @@ async function handle(c){
  if(m=c.match(/remind me at (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)? (?:to |about )?(.+)/)){const t=to24(m[1],m[2],m[3]);S.alarms.push({t,label:m[4],once:true});save();return say('Okay, I will remind you at '+t)}
  if(/(?:cancel|clear|delete) (?:all )?(?:my )?(?:alarms|reminders)/.test(c)){S.alarms=[];S.reminders=[];save();return say('All alarms and reminders cleared')}
  if(/(?:what|which|list) (?:are )?(?:my )?alarms/.test(c))return say(S.alarms.length?'Alarms at '+S.alarms.map(a=>a.t+(a.label!=='Alarm'?' for '+a.label:'')).join(', '):'No alarms set');
+
+ // ---- youtube ----
+ if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
+ if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
+ if(/^add (?:this|it|that)(?: video| song)? to (?:my |the )?mantras?(?: list| playlist)?$|^(?:save|add) (?:this )?(?:as|to) (?:a )?mantra/.test(c))return mantraNow();
+ if(/what.?s (?:playing|this)|what is playing|which song|which video/.test(c))return say(nowPlaying&&nowPlaying.title?'Playing '+nowPlaying.title:'Nothing is playing');
+ if(m=c.match(/^play (?:the )?saved (.+)/)){const v=S.saved.find(v=>v.title.toLowerCase().includes(m[1]));if(v&&ready){yt.loadVideoById(v.id);yt.setVolume(S.vol);nowPlaying={id:v.id,title:v.title};return say('Playing '+v.title.slice(0,60))}return say('No saved video matches')}
+ if(/(?:what|which|list) (?:is |are )?(?:my )?saved/.test(c))return say(S.saved.length?'You saved '+S.saved.map(v=>v.title.slice(0,40)).join(', '):'Nothing saved yet');
+ if(/^(?:next|another) (?:result|video)$|^next$/.test(c)&&results.length&&nowPlaying&&results[resIdx]&&results[resIdx].id===nowPlaying.id)return playResult((resIdx+1)%results.length);
+ if(/^(?:show|open) (?:my )?(mantras|saved|youtube|ai)/.test(c)){showTab(c.match(/(mantras|saved|youtube|ai)/)[1].replace('youtube','results'));return say('Showing '+c.match(/(mantras|saved|youtube|ai)/)[1])}
+ // ---- routines ----
+ if(m=c.match(/(?:create|new|make|add) (?:a )?routine (?:called |named )?(.+?) (?:at|for) (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?$/)){const t=to24(m[2],m[3],m[4]);S.routines.push({name:m[1],t,steps:[]});save();return say('Routine '+m[1]+' at '+t+' created. Say add step, then a command, to routine '+m[1])}
+ if(m=c.match(/add (?:a )?step (.+?) to (?:the )?routine (.+)/)){const r=S.routines.find(r=>r.name.includes(m[2])||m[2].includes(r.name));if(!r)return say('No routine called '+m[2]);r.steps.push(m[1]);save();return say('Added step '+m[1])}
+ if(m=c.match(/(?:run|start) (?:the )?routine (.+)/)){const r=S.routines.find(r=>r.name.includes(m[1])||m[1].includes(r.name));if(!r)return say('No such routine');return runRoutine(r)}
+ if(m=c.match(/(?:delete|remove) (?:the )?routine (.+)/)){S.routines=S.routines.filter(r=>!(r.name.includes(m[1])||m[1].includes(r.name)));save();return say('Routine removed')}
+ if(/(?:what|which|list) (?:are )?(?:my )?routines/.test(c))return say(S.routines.length?S.routines.map(r=>r.name+' at '+r.t).join(', '):'No routines yet. Say create routine night at 9 pm');
  // ---- widgets by voice ----
  const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');const wid=n=>{n=n.trim();return S.widgets.find(w=>w.title===n)||S.widgets.find(w=>w.title.includes(n)||n.includes(w.title))};
  const mk=(type,title,extra)=>{if(wid(title))return say(title+' already exists');S.widgets.push(Object.assign({title,type},extra));save();render();say('Created '+type+' '+title)};
@@ -246,9 +315,10 @@ function listen(){
  rec.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.trim().toLowerCase();
   // strict gate: anything without the wake word is dropped here (not shown, stored or processed)
   if(Date.now()<awaitYes&&/^(yes|yeah|yep|sure|ok|okay|haan|ha|start|no|nope|nahi|not now)\b/.test(t)){$('heard').textContent='Heard: '+t;handle(t);return}
-  const i=t.indexOf(S.wake);
-  if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;if(rest)handle(rest);else{awakeUntil=Date.now()+8000;$('status').textContent='Listening...'}}
-  else if(Date.now()<awakeUntil){awakeUntil=0;$('heard').textContent='Heard: '+t;handle(t)}};
+  const i=t.indexOf(S.wake),awake=Date.now()<awakeUntil;
+  if((i>=0||awake)&&/\b(bye|goodbye|good bye)\b/.test(t)){awakeUntil=0;return say('Goodbye')}
+  if(i>=0){const rest=t.slice(i+S.wake.length).trim();$('heard').textContent='Heard: '+t;awakeUntil=Date.now()+40000;if(rest)handle(rest);else $('status').textContent='Listening...'}
+  else if(awake){awakeUntil=Date.now()+40000;$('heard').textContent='Heard: '+t;handle(t)}};
  rec.onerror=()=>{};
  try{rec.start()}catch(e){}
 }
@@ -265,12 +335,23 @@ function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
  const on=t=>{if(!t||vstate!=='idle'||speaking)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();captureOnce()}};
  vrec.on('partialresult',m=>on(m.result.partial));vrec.on('result',m=>on(m.result.text))}
-function captureOnce(){if(vstate!=='idle')return;vstate='cmd';awakeUntil=Date.now()+9000;$('status').textContent='Listening...';
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let to;
- const done=()=>{clearTimeout(to);awakeUntil=0;setTimeout(()=>{vstate='idle';mkRec();micCheck()},900)};
- try{capRec=new SR();capRec.lang='en-IN';capRec.continuous=false;capRec.interimResults=false;
-  capRec.onresult=e=>{const t=e.results[0][0].transcript.trim();$('heard').textContent='Heard: '+t;handle(stripWake(t).toLowerCase()||t.toLowerCase())};
-  capRec.onerror=()=>{};capRec.onend=done;capRec.start();to=setTimeout(()=>{try{capRec.abort()}catch(e){}},9000)}catch(e){done()}}
+function captureOnce(ms){startSession(ms)}
+function duck(on){if(!ready)return;try{yt.setVolume(on?Math.min(S.vol,12):S.vol)}catch(e){}}
+function startSession(ms){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
+ sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';pump()}
+function pump(){if(!sessionOn||speaking||capRun)return;
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+ capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
+ capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
+ capRec.onerror=()=>{};capRec.onend=()=>{capRun=false};
+ try{capRec.start()}catch(e){capRun=false}}
+function isBye(l){return /\b(bye|goodbye|good bye)\b/.test(l)&&(wakeIn(l)||/^(bye|goodbye|good bye)\W*$/.test(l.trim()))}
+function onSessionText(t){const l=t.toLowerCase();$('heard').textContent='Heard: '+t;
+ if(isBye(l))return endSession('Goodbye');
+ sessionEnd=Date.now()+40000;handle(stripWake(l)||l)}
+function endSession(msg){if(!sessionOn)return;sessionOn=false;try{capRec&&capRec.abort()}catch(e){}capRun=false;duck(false);awakeUntil=0;$('timer').textContent='';
+ setTimeout(()=>{vstate='idle';if(engine==='device'){mkRec();micCheck()}},700);if(msg==='Goodbye')say('Goodbye');else $('status').textContent='Say '+S.wake+' to wake me'}
+setInterval(()=>{if(!sessionOn)return;const left=sessionEnd-Date.now();if(left<=0)return endSession('timeout');$('timer').textContent='LISTENING · '+Math.ceil(left/1000)+'s · say "bye '+S.wake+'" to stop';if(!capRun&&!speaking)pump()},500);
 async function wireMic(){try{vproc&&vproc.disconnect();vsrc&&vsrc.disconnect()}catch(e){}
  vstream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});
  vsrc=vctx.createMediaStreamSource(vstream);vproc=vctx.createScriptProcessor(4096,1,1);
@@ -287,7 +368,7 @@ async function startDevice(){
 $('go').onclick=async()=>{$('start').style.display='none';
  try{await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){}
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});setInterval(wl,60000);
  try{document.documentElement.requestFullscreen()}catch(e){}
  render();tick();
  if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
