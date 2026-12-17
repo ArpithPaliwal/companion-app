@@ -55,6 +55,7 @@ details summary{cursor:pointer;color:#83b6ff}
  <div id="top" class="card"><span id="clock">--:--</span><span id="sync"></span><span id="date"></span></div>
  <div id="lcol">
   <div class="card"><h2>Routines and alarms</h2><div id="routines"></div></div>
+  <div class="card"><h2>Calendar</h2><div id="cal"></div></div>
   <div class="card"><h2>Trackers</h2><div id="trackers"></div></div>
   <div class="card" style="flex:1"><h2>Tasks</h2><div id="tasks"></div></div>
  </div>
@@ -70,6 +71,7 @@ details summary{cursor:pointer;color:#83b6ff}
    Wake word <input id="wake">
    Gemini API key (free, from aistudio.google.com/apikey)<input id="gem" type="password">
    Sync key (Galaxy API key, for cloud sync and MCP)<input id="key" type="password">
+   Google OAuth client ID (for Calendar and Tasks)<input id="gcid"><button id="gbtn" type="button">Connect Google</button> <span id="gstate" style="font-size:12px;color:#86a8e8"></span>
    Night prompt time <input id="ntime" type="time">
    AI helper URL (optional)<input id="ai">
    Mantra links, one per line<textarea id="links" rows="2" style="width:100%"></textarea>
@@ -161,7 +163,7 @@ function render(){
  $('saved').innerHTML=S.saved.map((v,i)=>`<div class="row"><span>⭐ ${v.title}</span><span><button class="go" data-act="psav" data-i="${i}">▶</button> ${X('dsaved',i)}</span></div>`).join('')||'<small>Nothing saved. Say "save this" while a video plays.</small>';
  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+tab));
- $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gem').value=S.gemini||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
+ $('wake').value=S.wake;$('ntime').value=S.ntime;$('key').value=S.key||'';$('gcid').value=S.gcid||'';$('gem').value=S.gemini||'';$('ai').value=S.ai||'';$('links').value=S.links.join('\n');
 }
 function showTab(t){tab=t;render()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,i=+b.dataset.i,k=b.dataset.k;
@@ -175,7 +177,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  else if(a==='droutine')S.routines.splice(i,1);else if(a==='dsaved')S.saved.splice(i,1);
  else if(a==='dman'){const u=S.links[i];S.links.splice(i,1);delete S.names[u]}
  save();render()});
-$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gemini=$('gem').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
+$('gbtn').onclick=()=>{S.gcid=$('gcid').value.trim();save();gConnect(false)};
+renderCal&&0;
+$('save').onclick=()=>{S.wake=$('wake').value.toLowerCase().trim();S.ntime=$('ntime').value;S.key=$('key').value.trim();S.gcid=$('gcid').value.trim();S.gemini=$('gem').value.trim();dirty=true;S.ai=$('ai').value.trim();S.links=$('links').value.split('\n').map(s=>s.trim()).filter(Boolean);save();render()};
 
 function parse(link){const l=link.match(/[?&]list=([\w-]+)/);const v=link.match(/(?:v=|youtu\.be\/|live\/|embed\/)([\w-]{11})/);return {list:l&&l[1],vid:v&&v[1]}}
 function initYT(){if(yt)return;yt=new YT.Player('player',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ready=true;yt.setVolume(S.vol)},onStateChange:e=>{if(e.data===0&&allNight)playMantra(true);if(e.data===1){try{const v=yt.getVideoData();if(v&&v.video_id){nowPlaying={id:v.video_id,title:v.title||''};$('nowp').textContent='▶ '+(v.title||'')}}catch(_){}}}}})}
@@ -220,6 +224,39 @@ function saveNow(){if(!nowPlaying)return say('Nothing is playing right now.');if
 function mantraNow(){if(!nowPlaying)return say('Nothing is playing right now.');const u='https://www.youtube.com/watch?v='+nowPlaying.id;if(!S.links.includes(u))S.links.push(u);S.names[u]=nowPlaying.title||('mantra '+S.links.length);save();showTab('mantras');say('Added to your mantra list: '+S.names[u].slice(0,60))}
 async function runRoutine(r){say('Running routine '+r.name);for(const st of r.steps){await new Promise(x=>setTimeout(x,1800));await handle(st)}}
 
+// ---- Google Calendar + Tasks (OAuth in the browser; token kept in memory only) ----
+let gTok=null,gTokExp=0,gClient=null;
+const GS='https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
+function gLoad(){return new Promise((res,rej)=>{if(window.google&&google.accounts)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function gConnect(silent){if(!S.gcid){say('Paste your Google client ID in settings first.');return false}
+ try{await gLoad();return await new Promise(res=>{gClient=google.accounts.oauth2.initTokenClient({client_id:S.gcid,scope:GS,callback:r=>{if(r&&r.access_token){gTok=r.access_token;gTokExp=Date.now()+(r.expires_in-60)*1000;S.gon=true;save();$('gstate').textContent='Google connected';gSync();res(true)}else{$('gstate').textContent='Google not connected';res(false)}},error_callback:()=>res(false)});
+  gClient.requestAccessToken({prompt:silent?'':'consent'})})}catch(e){return false}}
+async function gFetch(url,opt){if(!gTok||Date.now()>gTokExp){if(!(await gConnect(true)))throw new Error('auth')}
+ const r=await fetch(url,Object.assign({headers:{Authorization:'Bearer '+gTok,'Content-Type':'application/json'}},opt||{}));if(!r.ok)throw new Error(r.status);return r.status===204?{}:r.json()}
+async function gTaskAdd(t){if(!S.gon)return;try{const r=await gFetch('https://tasks.googleapis.com/tasks/v1/lists/@default/tasks',{method:'POST',body:JSON.stringify({title:t.t})});t.gid=r.id;save()}catch(e){}}
+async function gTaskDone(t){if(!S.gon||!t.gid)return;try{await gFetch('https://tasks.googleapis.com/tasks/v1/lists/@default/tasks/'+t.gid,{method:'PATCH',body:JSON.stringify({status:'completed'})})}catch(e){}}
+async function gSync(){if(!S.gon)return;try{
+ const r=await gFetch('https://tasks.googleapis.com/tasks/v1/lists/@default/tasks?showCompleted=false&maxResults=50');let ch=false;
+ for(const it of r.items||[]){if(it.title&&!S.tasks.some(t=>t.gid===it.id)){const loc=S.tasks.find(t=>!t.gid&&t.t===it.title);if(loc)loc.gid=it.id;else S.tasks.push({t:it.title,done:false,gid:it.id});ch=true}}
+ for(const t of S.tasks)if(!t.gid&&!t.done){await gTaskAdd(t)}
+ if(ch){save();render()}
+ await gCal()}catch(e){}}
+async function gCal(){try{const a=new Date();a.setHours(0,0,0,0);const b=new Date(a);b.setDate(b.getDate()+2);
+ const r=await gFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=15&timeMin='+encodeURIComponent(a.toISOString())+'&timeMax='+encodeURIComponent(b.toISOString()));
+ gEvents=(r.items||[]).map(e=>({t:e.summary||'(no title)',s:e.start.dateTime||e.start.date,all:!e.start.dateTime}));renderCal()}catch(e){}}
+let gEvents=[];
+function renderCal(){const d0=new Date().toDateString();$('cal').innerHTML=gEvents.map(e=>{const d=new Date(e.s);const day=d.toDateString()===d0?'Today':'Tomorrow';return `<div class="row"><span>📅 ${e.t}</span><small>${day} ${e.all?'all day':d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>`}).join('')||(S.gon?'<small>Nothing in the next two days.</small>':'<small>Connect Google in settings to see your calendar.</small>')}
+function parseWhen(c){const now=new Date();let d=new Date(now);
+ if(/tomorrow/.test(c))d.setDate(d.getDate()+1);
+ const days=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];const wd=days.findIndex(x=>c.includes(x));if(wd>=0){let k=(wd-now.getDay()+7)%7||7;d=new Date(now);d.setDate(d.getDate()+k)}
+ const t=c.match(/(?:at )?(\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)/)||c.match(/at (\d{1,2})(?:[: ](\d{2}))? ?()/);
+ if(!t)return null;let h=+t[1];const ap=(t[3]||'').replace(' ','');if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;d.setHours(h,+(t[2]||0),0,0);return d}
+async function calAdd(c){const when=parseWhen(c);if(!when)return say('Tell me the time, for example tomorrow at 5 pm.');
+ const title=c.replace(/^(?:add|create|put|schedule|make)(?: an?| the)? (?:calendar )?(?:event|meeting|appointment)\s*(?:called|named|for)?\s*/,'').replace(/\b(?:today|tomorrow|(?:on )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|at \d{1,2}(?:[: ]\d{2})? ?(?:am|pm|a m|p m)?)\b/g,'').replace(/\s+/g,' ').trim()||'Event';
+ if(!S.gon)return say('Connect Google first, using the button in settings.');
+ try{const end=new Date(when.getTime()+3600000);await gFetch('https://www.googleapis.com/calendar/v3/calendars/primary/events',{method:'POST',body:JSON.stringify({summary:title,start:{dateTime:when.toISOString()},end:{dateTime:end.toISOString()}})});gCal();say('Added '+title+' on '+when.toLocaleDateString([], {weekday:'long'})+' at '+when.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}catch(e){say('I could not add that to Google Calendar.')}}
+setInterval(()=>{if(S.gon)gSync()},300000);
+
 async function handle(c){
  c=c.toLowerCase().replace(/[.,!?]/g,'').trim(); let m;
  if(ytAsk){ytAsk=false;if(!/^(cancel|never ?mind|stop)/.test(c))return searchYT(c)}
@@ -230,9 +267,10 @@ async function handle(c){
  if(m=c.match(/(?:track|start tracking) (.+)/)){S.trackers[m[1]]=S.trackers[m[1]]||{};save();render();return say('Now tracking '+m[1])}
  if(m=c.match(/(?:i did|mark|done with|completed) (.+?)(?: done)?$/)){const k=Object.keys(S.trackers).find(k=>m[1].includes(k)||k.includes(m[1]));
   if(k){S.trackers[k][today()]=true;save();render();return say(k+' done. '+streak(S.trackers[k])+' day streak.')}}
- if(m=c.match(/add task (.+)/)){S.tasks.push({t:m[1],done:false});save();render();return say('Added task: '+m[1])}
- if(m=c.match(/task done (.+)|finished task (.+)/)){const q=m[1]||m[2];const t=S.tasks.find(t=>t.t.includes(q));if(t){t.done=true;save();render();return say('Marked done: '+t.t)}}
- if(/clear (done )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
+ if(m=c.match(/^(?:please )?(?:add|ad|at|and|had|put|create|make|new)(?: a| the| new| my)? (?:tasks?|to ?dos?|reminders?)(?: to| for| called| that| is| as|:)? (.+)/)||c.match(/^(?:add|put) (.+?) (?:to|on|in) (?:my |the )?(?:tasks?|to ?do)(?: list)?$/)||c.match(/^(?:i (?:need|have|got) to|don.?t let me forget to|remember to|note to self) (.+)/)){const t=m[1].replace(/^(to|that) /,'').trim();S.tasks.push({t,done:false});save();render();gTaskAdd(S.tasks[S.tasks.length-1]);return say('Added task: '+t)}
+ if(m=c.match(/(?:tasks? (?:done|complete|completed|finished)|(?:finish|finished|complete|completed|done with|tick off|check off|mark)(?: the)? tasks?) (.+)/)||c.match(/^(?:mark |tick |check )?(.+?) (?:as )?(?:done|completed)$/)){const q=m[1].replace(/^(?:the )?task /,'').trim();const t=S.tasks.find(t=>!t.done&&(t.t.toLowerCase().includes(q)||q.includes(t.t.toLowerCase())));if(t){t.done=true;save();render();gTaskDone(t);return say('Marked done: '+t.t)}}
+ if(m=c.match(/^(?:remove|delete) (?:the )?task (.+)/)){S.tasks=S.tasks.filter(t=>!t.t.toLowerCase().includes(m[1]));save();render();return say('Removed')}
+ if(/clear (done |finished |completed )?tasks/.test(c)){S.tasks=S.tasks.filter(t=>!t.done);save();render();return say('Cleared finished tasks')}
 
  if(/use (the )?cloud listening/.test(c)){S.engine='cloud';save();say('Switching to cloud listening');return setTimeout(()=>location.reload(),2500)}
  if(/use (the )?(on ?device|local|private) listening/.test(c)){S.engine='device';save();say('Switching to on device listening');return setTimeout(()=>location.reload(),2500)}
@@ -244,6 +282,9 @@ async function handle(c){
  if(/(?:cancel|clear|delete) (?:all )?(?:my )?(?:alarms|reminders)/.test(c)){S.alarms=[];S.reminders=[];save();return say('All alarms and reminders cleared')}
  if(/(?:what|which|list) (?:are )?(?:my )?alarms/.test(c))return say(S.alarms.length?'Alarms at '+S.alarms.map(a=>a.t+(a.label!=='Alarm'?' for '+a.label:'')).join(', '):'No alarms set');
 
+ if(/(?:what.?s|what is|show|read)(?: on)?(?: my)? (?:calendar|schedule|agenda)|any (?:events|meetings)|what do i have (?:today|tomorrow)/.test(c)){if(!S.gon)return say('Google is not connected yet.');await gCal();const d0=new Date().toDateString();const tm=/tomorrow/.test(c);const ev=gEvents.filter(e=>(new Date(e.s).toDateString()===d0)!==tm);return say(ev.length?(tm?'Tomorrow':'Today')+' you have '+ev.map(e=>e.t+(e.all?'':' at '+new Date(e.s).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))).join(', '):'Nothing '+(tm?'tomorrow':'today'))}
+ if(/^(?:add|create|put|schedule|make)(?: an?| the)? (?:calendar )?(?:event|meeting|appointment)/.test(c))return calAdd(c);
+ if(/sync (?:my )?(?:google|calendar|tasks)/.test(c)){await gSync();return say('Synced with Google')}
  // ---- youtube ----
  if(m=c.match(/^(?:open |go to )?youtube(?: and)?(?: search(?: for)?| for| play)? ?(.*)$/)||c.match(/^(?:search|play) (?:youtube )?(?:for )?(.+?) (?:on|in) youtube$/)||c.match(/^search youtube (?:for )?(.+)/)){if(m[1])return searchYT(m[1]);ytAsk=true;showTab('results');return say('YouTube is open. What should I search for?')}
  if(/^(?:save|bookmark|favorite|favourite)(?: this| it)?(?: video| song)?(?: to (?:my )?(?:saved|playlist|favorites|favourites))?$|^add (?:this|it) to (?:my |the )?(?:saved|playlist|favou?rites)/.test(c))return saveNow();
@@ -372,7 +413,7 @@ $('go').onclick=async()=>{$('start').style.display='none';
  const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wl()});setInterval(wl,60000);
  try{document.documentElement.requestFullscreen()}catch(e){}
- render();tick();
+ render();renderCal();tick();if(S.gon)setTimeout(()=>gConnect(true),1500);
  if(S.engine==='cloud'){listen();say('Ready. Say '+S.wake+' to talk to me.')}
  else startDevice().then(()=>say('Ready. Say '+S.wake+' to talk to me. I listen on this tablet only until then.')).catch(e=>{engine='cloud';listen();say('On device listening failed, using cloud listening.')})};
 render();
