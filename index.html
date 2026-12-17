@@ -343,6 +343,8 @@ async function handle(c){
  if(/brighten|day mode|brighter|full brightness|lights on/.test(c)){setDim(0);return say('Full brightness')}
  if(/(?:how|what) (?:are|is) my (?:streaks?|habits?|trackers?)/.test(c)){const e=Object.entries(S.trackers);return say(e.length?e.map(([k,v])=>k+', '+streak(v)+' days').join('. '):'No trackers yet')}
  if(m=c.match(/^(?:ask |tell |hey )?(?:claude|cloud|clod|clawed)[ ,]+(.+)/))return handoffClaude(m[1]);
+ if(/use (?:google|accurate|cloud) (?:listening|speech|voice)/.test(c)){S.stt='google';save();return say('Google will listen to your commands after the wake word. The wake word itself stays on this tablet.')}
+ if(/use (?:on ?device|local|private|offline) (?:listening|speech|voice)/.test(c)){S.stt='device';save();return say('Commands are now recognised on this tablet only.')}
  if(/(?:go|switch|work) offline|offline mode(?: on)?$/.test(c)){S.offline=true;save();return say('Offline mode. Only YouTube uses the internet now.')}
  if(/(?:go|switch|come) online|offline mode off/.test(c)){S.offline=false;save();setTimeout(syncNow,300);return say('Online. Sync is back on.')}
  if(/use claude (?:for|as)/.test(c)){return say('Open questions stay on the tablet. Say ask Claude, then your request, when you want the Claude app.')}
@@ -446,13 +448,13 @@ function mkRec(){try{vrec&&vrec.remove()}catch(e){}
  vrec=new model.KaldiRecognizer(vctx.sampleRate);
  vrec.on('partialresult',m=>{const t=m.result.partial;if(t&&sessionOn&&pend){clearTimeout(pendT);pendT=setTimeout(flushPend,1500);sessionEnd=Date.now()+40000}if(!t||speaking||sessionOn)return;if(wakeIn(t)&&Date.now()-lastWake>2500){lastWake=Date.now();startSession()}});
  vrec.on('result',m=>{const t=(m.result.text||'').trim();if(!t||speaking)return;
-  if(sessionOn){onSessionText(t);return}
+  if(sessionOn){if(S.stt!=='google')onSessionText(t);return}
   if(wakeIn(t)){lastWake=Date.now();startSession();onSessionText(t)}})}
 function captureOnce(ms){startSession(ms)}
 function duck(on){if(!ready)return;try{yt.setVolume(on?Math.min(S.vol,12):S.vol)}catch(e){}}
 function startSession(ms){const len=ms||40000;if(sessionOn){sessionEnd=Date.now()+len;return}
  sessionOn=true;vstate='cmd';sessionEnd=Date.now()+len;duck(true);$('status').textContent='Listening...';pump()}
-function pump(){if(engine==='device'||!sessionOn||speaking||capRun)return;
+function pump(){if((engine==='device'&&S.stt!=='google')||!sessionOn||speaking||capRun)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
  capRec=new SR();capRec.lang='en-IN';capRec.continuous=true;capRec.interimResults=false;capRun=true;
  capRec.onresult=e=>{for(let k=e.resultIndex;k<e.results.length;k++){if(!e.results[k].isFinal)continue;const t=e.results[k][0].transcript.trim();if(t)onSessionText(t)}};
