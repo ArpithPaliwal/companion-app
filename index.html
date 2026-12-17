@@ -395,7 +395,7 @@ async function handle(c){
  if(/(?:what|which|list) (?:my )?mantras?/.test(c))return say(S.links.length?'You have '+S.links.map(nameOf).join(', '):'No mantras yet. Copy a YouTube link and say add mantra.');
  if(m=c.match(/^play (?:the )?(?:mantra )?(.+)/)){const u=S.links.find(u=>nameOf(u).toLowerCase().includes(m[1]));if(u){S.idx=S.links.indexOf(u);save();playMantra();return say('Playing '+nameOf(u))}}
  if(m=c.match(/set (?:the )?(?:night|bedtime|mantra)(?: prompt| time)?(?: time)? to (\d{1,2})(?:[: ](\d{2}))? ?(am|pm|a m|p m)?/)){let h=+m[1],mi=m[2]||'00',ap=(m[3]||'').replace(' ','');if(ap==='pm'&&h<12)h+=12;if(ap==='am'&&h===12)h=0;S.ntime=String(h).padStart(2,'0')+':'+mi;save();render();return say('Night prompt set for '+S.ntime)}
- if(/what.?s on|my tasks|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
+ if(/(?:tasks?|to ?dos?|to do list|pending|chores)/.test(c)&&/(?:what|which|any|list|read|show|tell|have|got|open|left|remaining|pending|status)/.test(c)&&!/(?:add|remove|delete|clear|done|complete|finish|mark|create|new)/.test(c)||/what do i (?:have|need|got) to do|what.?s on|status/.test(c)){const o=S.tasks.filter(t=>!t.done).map(t=>t.t);return say(o.length?'You have '+o.length+' open tasks: '+o.join(', '):'No open tasks.')}
 
  if(/what.?s the time|what time|time now|samay/.test(c))return say('It is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}));
  if(/what.?s the date|today.?s date|what day|which day/.test(c))return say('Today is '+new Date().toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'}));
